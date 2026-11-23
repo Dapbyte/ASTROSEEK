@@ -1,0 +1,28 @@
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Python environment
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+
+# Jupyter Notebook
+.ipynb_checkpoints/
+
+# Local datasets and outputs
+/Datasets/
+/output/
+
+# Scraper artifacts
+*checkpoint*.csv
+*failed_urls*.json
+
+# Logs
+*.log
+
+# Temporary files
+*.tmp
+*.bak

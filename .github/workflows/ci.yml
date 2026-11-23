@@ -1,0 +1,38 @@
+name: AstroSeek CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install Dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install requests beautifulsoup4 pandas python-dotenv nbformat
+
+      - name: Validate Notebook
+        run: |
+          python -c "import nbformat; nbformat.validate(nbformat.read('Scrapper/ESO_Scraper_Reviewed (1).ipynb', as_version=4))"
+
+      - name: Check Python Syntax
+        run: |
+          python -c "
+          import nbformat
+          notebook = nbformat.read('Scrapper/ESO_Scraper_Reviewed (1).ipynb', as_version=4)
+          for i, cell in enumerate(notebook.cells):
+              if cell.cell_type == 'code':
+                  compile(cell.source, f'cell_{i}', 'exec')
+          print('All code cells passed syntax checking.')
+          "
