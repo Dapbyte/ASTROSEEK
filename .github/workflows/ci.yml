@@ -5,16 +5,6 @@ on:
   pull_request:
 
 jobs:
-  - name: Debug notebook location
-      run: |
-        echo "Current directory:"
-        pwd
-
-        echo "Repository files:"
-        ls -la
-
-        echo "Notebook locations:"
-        find . -iname "*.ipynb"
   validate:
     runs-on: ubuntu-latest
 
@@ -31,6 +21,15 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install requests beautifulsoup4 pandas python-dotenv nbformat
+
+      - name: Debug notebook location
+        run: |
+          echo "Current directory:"
+          pwd
+          echo "Repository files:"
+          ls -la
+          echo "Notebook locations:"
+          find . -iname "*.ipynb"
 
       - name: Validate Notebook
         run: |
