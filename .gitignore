@@ -2,7 +2,7 @@
 .env
 .env.*
 !.env.example
-
+context.md
 # Python environment
 .venv/
 venv/

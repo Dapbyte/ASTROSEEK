@@ -22,29 +22,31 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Debug notebook location
+      - name: Validate Notebooks and Python Syntax
         run: |
-          echo "Current directory:"
-          pwd
-          echo "Repository files:"
-          ls -la
-          echo "Notebook locations:"
-          find . -iname "*.ipynb"
-
-      - name: Validate Notebook
-        run: |
-          python -c "import nbformat; nbformat.validate(nbformat.read('Scrapper/ESO_Scraper_Reviewed_FIXED_v3.ipynb', as_version=4))"
-
-      - name: Check Python Syntax
-        run: |
-          python -c "
+          python - <<'PY'
+          from pathlib import Path
           import nbformat
-          notebook = nbformat.read('Scrapper/ESO_Scraper_Reviewed_FIXED_v3.ipynb', as_version=4)
-          for i, cell in enumerate(notebook.cells):
-              if cell.cell_type == 'code':
-                  compile(cell.source, f'cell_{i}', 'exec')
-          print('All code cells passed syntax checking.')
-          "
+
+          notebooks = list(Path("Scrapper").glob("*.ipynb"))
+
+          if not notebooks:
+              raise FileNotFoundError("No notebook found in Scrapper folder.")
+
+          for path in notebooks:
+              print(f"Validating: {path}")
+
+              notebook = nbformat.read(str(path), as_version=4)
+              nbformat.validate(notebook)
+
+              for index, cell in enumerate(notebook.cells):
+                  if cell.cell_type == "code":
+                      compile(cell.source, f"{path} - cell {index}", "exec")
+
+              print(f"PASS: {path}")
+
+          print("All notebooks passed validation.")
+          PY
 
       - name: Run BM25 Unit Tests (Anggota 3)
         run: python -m pytest tests/test_bm25.py -v
