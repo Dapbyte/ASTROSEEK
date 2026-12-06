@@ -38,6 +38,20 @@ AstroSeek/
 python -m pip install -r requirements.txt
 ```
 
+## Menyiapkan data
+
+Gambar dan CSV mentah **tidak disimpan di Git** (ukurannya ±2 GB)
+
+## Memakai dataset yang sudah ada 
+
+1. Download File dataset melalui Google Drive
+2. Letakkan persis di `Datasets/full_dataset.csv` dan `Datasets/Image/`.
+3. Jalankan pipeline korpus:
+
+```bash
+python app/prepare_corpus.py
+```
+
 ## BM25 (baseline leksikal — Anggota 3)
 
 Dokumentasi lengkap: [`docs/bm25.md`](docs/bm25.md).
@@ -73,7 +87,7 @@ search_bm25("carina nebula", top_k=10)
 | Anggota | Peran | Status |
 |---|---|---|
 | 1 | CLIP + FAISS | Belum ada di branch ini |
-| 2 | Arsitektur & korpus (scraper ESO) | Scraper tersedia |
+| 2 | Arsitektur & korpus (scraper ESO) | Selesai |
 | 3 | Indexing & baseline BM25 | Selesai (modul, indeks, tes, dokumentasi) |
 | 4 | Antarmuka Streamlit & evaluasi | Belum ada di branch ini |
 
