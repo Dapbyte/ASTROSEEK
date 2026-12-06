@@ -28,3 +28,13 @@ __pycache__/
 # Temporary files
 *.tmp
 *.bak
+# CLIP artifacts
+/indexes/clip/*.npz
+/indexes/clip/*.index
+
+scratch_hello_clip.py
+
+# CLIP artifacts
+/indexes/clip/*.npz
+/indexes/clip/*.index
+scratch_*.py
