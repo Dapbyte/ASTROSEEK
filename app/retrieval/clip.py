@@ -37,7 +37,6 @@ class CLIPEncoder:
     def encode_images(self, images, batch_size = 32):
         if not images:
             return np.empty((0, 512), dtype="float32")
-        
         out = []
         with self._torch.inference_mode():
             for i in range(0, len(images), batch_size):

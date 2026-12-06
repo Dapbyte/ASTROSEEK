@@ -1,6 +1,5 @@
 import json
 from pathlib import Path
-
 import faiss
 import numpy as np
 
@@ -18,7 +17,7 @@ def l2_normalize(vectors):
 
 def build_flat_ip_index(embeddings):
     normalized = l2_normalize(embeddings)
-    index = faiss.IndexFlatIP(normalized.shape[1]) # membuat index penyimpanan faiss 
+    index = faiss.IndexFlatIP(normalized.shape[1]) # membuat index penyimpanan faiss
     index.add(normalized)
     return index
 
@@ -51,5 +50,4 @@ def search_index(index, image_ids, query_vector, top_k = 10):
     scores, positions = index.search(l2_normalize(query_vector), k)
     return [
         (image_ids[int(p)], float(s)) for p, s in zip(positions[0], scores[0]) if p!=-1
-    ]    
-    
+    ]

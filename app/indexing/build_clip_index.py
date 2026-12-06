@@ -63,7 +63,7 @@ def load_corpus(csv_path, image_dir, limit=None):
 def load_cache(path, model_name):
     if not path.exists():
         return {}
-    try: 
+    try:
         with np.load(path, allow_pickle=False) as d:
             if str(d["model_name"]) != model_name:
                 return {}
@@ -71,7 +71,7 @@ def load_cache(path, model_name):
     except Exception as exc:
         print(f"[cache] rusak ({exc}), mulai ulang")
         return {}
-    
+
 def save_cache(path, cache, mode_name):
     if not cache:
         return
@@ -103,7 +103,7 @@ def run_build(csv_path, image_dir, out_dir, encoder, batch_size=32, limit=None, 
                 with Image.open(path) as im:
                     images.append(im.convert("RGB"))
                 ids.append(image_id)
-            except Exception as exc: 
+            except Exception as exc:
                 failed.append(f"{image_id}\t{path}\t{path}\t{type(exc).__name__}: {exc}")
         if images:
             for image_id, vec in zip(ids, encoder.encode_images(images, batch_size=batch_size)):
@@ -122,10 +122,10 @@ def run_build(csv_path, image_dir, out_dir, encoder, batch_size=32, limit=None, 
         (out_dir/"failed_images.txt").write_text("\n".join(failed), encoding="utf-8")
 
     summary = {
-        "model_name": encoder.model_name, 
+        "model_name": encoder.model_name,
         "embedding_dim": int(embeddings.shape[1]),
         "num_images": len(final_ids),
-        "num_failed_images": len(failed), 
+        "num_failed_images": len(failed),
         "index_type": "IndexFlatIP (cosine, L2-normalized)",
         "built_at_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "build_seconds": round(time.perf_counter() - t0, 1),
