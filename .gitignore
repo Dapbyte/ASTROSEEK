@@ -15,8 +15,12 @@ __pycache__/
 .ipynb_checkpoints/
 
 # Local datasets and outputs
-/Datasets/
+/Datasets/*
 /output/
+
+*.csv
+!Datasets/metadata.csv
+!Datasets/metadata_sample.csv
 
 # Scraper artifacts
 *checkpoint*.csv
