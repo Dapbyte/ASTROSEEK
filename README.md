@@ -22,10 +22,13 @@ AstroSeek/
 │   └── bm25/bm25_index.json          # indeks BM25 siap pakai
 ├── app/
 │   ├── retrieval/bm25.py             # mesin BM25 + search_bm25() (Anggota 3)
+│   ├── retrieval/clip.py             # text-to-image CLIP + FAISS (Anggota 1)
 │   ├── indexing/build_bm25.py        # pembangun indeks BM25 (Anggota 3)
+│   ├── indexing/build_clip_index.py  # pembangun indeks CLIP (Anggota 1)
 │   └── indexing/benchmark_bm25.py    # benchmark latensi & memori (Anggota 3)
 ├── tests/
 │   ├── test_bm25.py                  # unit test BM25 (Anggota 3)
+│   ├── test_clip.py                  # unit test CLIP (Anggota 1)
 │   └── fixtures/sample_metadata.csv  # sampel metadata untuk demo & uji
 ├── docs/bm25.md                      # dokumentasi BM25 & keputusan preprocessing
 ├── requirements.txt
@@ -72,7 +75,7 @@ search_bm25("carina nebula", top_k=10)
 
 | Anggota | Peran | Status |
 |---|---|---|
-| 1 | CLIP + FAISS | Belum ada di branch ini |
+| 1 | CLIP + FAISS | Implementasi tersedia |
 | 2 | Arsitektur & korpus (scraper ESO) | Scraper tersedia |
 | 3 | Indexing & baseline BM25 | Selesai (modul, indeks, tes, dokumentasi) |
 | 4 | Antarmuka Streamlit & evaluasi | Belum ada di branch ini |
