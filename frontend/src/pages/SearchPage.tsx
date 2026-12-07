@@ -1,4 +1,4 @@
-import { BarChart3 } from "lucide-react";
+import { BarChart3, Sparkles } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useMemo, useState } from "react";
 import { StatusBanner } from "../components/common/StatusBanner";
@@ -115,9 +115,14 @@ export function SearchPage({
           className="astro-empty-glow flex flex-1 flex-col items-center justify-center px-4 py-12"
         >
           <div className="mb-7 max-w-xl text-center">
-            <h1 className="text-4xl font-semibold tracking-tight text-[#E8EAF0]">
-              AstroSeek
-            </h1>
+            <div className="inline-flex items-center justify-center gap-3">
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#8B9CFF]/30 bg-[#8B9CFF]/15 text-[#8B9CFF]">
+                <Sparkles className="h-5 w-5" aria-hidden="true" />
+              </span>
+              <h1 className="text-4xl font-semibold tracking-tight text-[#E8EAF0]">
+                AstroSeek
+              </h1>
+            </div>
             <p className="mt-2 text-sm text-[#A1A6B3]">
               Mesin pencari 8.149 citra astronomi arsip ESO.
             </p>

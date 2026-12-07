@@ -59,7 +59,7 @@ Panduan ukuran aktual:
 
 ### 2.3 Empty state
 
-1. Heading utama *"AstroSeek"* dan subjudul *"Mesin pencari 8.149 citra astronomi arsip ESO."*
+1. Logo emblem + heading utama *"AstroSeek"* (`favicon.svg` pada tab browser) dan subjudul *"Mesin pencari 8.149 citra astronomi arsip ESO."*
 2. `SearchComposer` varian `hero` dengan satu kontainer `#20232A` bersih tanpa kotak bersarang, placeholder *"Cari galaksi, nebula, objek NGC/Messier, atau teleskop..."*, serta tombol kirim ikon `ArrowUp`.
 3. `MethodSelector` dengan sliding pill: `BM25`, `CLIP`, dan `Keduanya`.
 4. `TopKDropdown` kustom ringkas (`5 hasil`, `10 hasil`, `20 hasil`, `50 hasil`; default `10`) dengan navigasi keyboard & animasi buka-tutup.
