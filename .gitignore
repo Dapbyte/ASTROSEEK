@@ -24,7 +24,7 @@ __pycache__/
 
 # Logs
 *.log
-
+ASTROSEEK_SDD.md
 # Temporary files
 *.tmp
 *.bak
@@ -37,4 +37,7 @@ scratch_hello_clip.py
 # CLIP artifacts
 /indexes/clip/*.npz
 /indexes/clip/*.index
+/indexes/clip/clip_config.json
+/indexes/clip/image_id_mapping.json
 scratch_*.py
+Datasets_astroseek.zip

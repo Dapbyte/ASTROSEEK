@@ -1,0 +1,506 @@
+{
+  "generated_at_utc": "2026-12-06T23:08:47+00:00",
+  "queries_count": 25,
+  "methods": {
+    "bm25": {
+      "metrics": {
+        "num_queries": 25,
+        "k_values": [
+          5,
+          10
+        ],
+        "summary": {
+          "mrr": 1.0,
+          "map": 0.650338,
+          "ndcg@5": 0.889735,
+          "precision@5": 0.992,
+          "ndcg@10": 0.872383,
+          "precision@10": 0.936
+        },
+        "per_query": [
+          {
+            "query_id": "Q001",
+            "mrr": 1.0,
+            "map": 0.555556,
+            "ndcg@5": 0.773893,
+            "precision@5": 1.0,
+            "ndcg@10": 0.853272,
+            "precision@10": 1.0
+          },
+          {
+            "query_id": "Q002",
+            "mrr": 1.0,
+            "map": 0.446667,
+            "ndcg@5": 1.0,
+            "precision@5": 1.0,
+            "ndcg@10": 0.748537,
+            "precision@10": 0.7
+          },
+          {
+            "query_id": "Q003",
+            "mrr": 1.0,
+            "map": 0.4375,
+            "ndcg@5": 0.857342,
+            "precision@5": 1.0,
+            "ndcg@10": 0.708119,
+            "precision@10": 0.7
+          },
+          {
+            "query_id": "Q004",
+            "mrr": 1.0,
+            "map": 0.555556,
+            "ndcg@5": 0.64691,
+            "precision@5": 1.0,
+            "ndcg@10": 0.674434,
+            "precision@10": 1.0
+          },
+          {
+            "query_id": "Q005",
+            "mrr": 1.0,
+            "map": 0.714286,
+            "ndcg@5": 0.66084,
+            "precision@5": 1.0,
+            "ndcg@10": 0.693325,
+            "precision@10": 1.0
+          },
+          {
+            "query_id": "Q006",
+            "mrr": 1.0,
+            "map": 0.5,
+            "ndcg@5": 0.857342,
+            "precision@5": 1.0,
+            "ndcg@10": 0.759963,
+            "precision@10": 1.0
+          },
+          {
+            "query_id": "Q007",
+            "mrr": 1.0,
+            "map": 0.625,
+            "ndcg@5": 1.0,
+            "precision@5": 1.0,
+            "ndcg@10": 1.0,
+            "precision@10": 1.0
+          },
+          {
+            "query_id": "Q008",
+            "mrr": 1.0,
+            "map": 0.588235,
+            "ndcg@5": 1.0,
+            "precision@5": 1.0,
+            "ndcg@10": 1.0,
+            "precision@10": 1.0
+          },
+          {
+            "query_id": "Q009",
+            "mrr": 1.0,
+            "map": 0.714286,
+            "ndcg@5": 1.0,
+            "precision@5": 1.0,
+            "ndcg@10": 0.955831,
+            "precision@10": 1.0
+          },
+          {
+            "query_id": "Q010",
+            "mrr": 1.0,
+            "map": 0.833333,
+            "ndcg@5": 1.0,
+            "precision@5": 1.0,
+            "ndcg@10": 0.953874,
+            "precision@10": 1.0
+          },
+          {
+            "query_id": "Q011",
+            "mrr": 1.0,
+            "map": 0.769231,
+            "ndcg@5": 0.66084,
+            "precision@5": 1.0,
+            "ndcg@10": 0.779908,
+            "precision@10": 1.0
+          },
+          {
+            "query_id": "Q012",
+            "mrr": 1.0,
+            "map": 0.906796,
+            "ndcg@5": 0.853932,
+            "precision@5": 0.8,
+            "ndcg@10": 0.965364,
+            "precision@10": 0.8
+          },
+          {
+            "query_id": "Q013",
+            "mrr": 1.0,
+            "map": 1.0,
+            "ndcg@5": 0.57337,
+            "precision@5": 1.0,
+            "ndcg@10": 0.826261,
+            "precision@10": 0.9
+          },
+          {
+            "query_id": "Q014",
+            "mrr": 1.0,
+            "map": 0.787626,
+            "ndcg@5": 0.672494,
+            "precision@5": 1.0,
+            "ndcg@10": 0.781797,
+            "precision@10": 0.9
+          },
+          {
+            "query_id": "Q015",
+            "mrr": 1.0,
+            "map": 0.555556,
+            "ndcg@5": 0.773893,
+            "precision@5": 1.0,
+            "ndcg@10": 0.756837,
+            "precision@10": 1.0
+          },
+          {
+            "query_id": "Q016",
+            "mrr": 1.0,
+            "map": 0.517857,
+            "ndcg@5": 1.0,
+            "precision@5": 1.0,
+            "ndcg@10": 0.791727,
+            "precision@10": 0.7
+          },
+          {
+            "query_id": "Q017",
+            "mrr": 1.0,
+            "map": 0.769231,
+            "ndcg@5": 1.0,
+            "precision@5": 1.0,
+            "ndcg@10": 1.0,
+            "precision@10": 1.0
+          },
+          {
+            "query_id": "Q018",
+            "mrr": 1.0,
+            "map": 0.526316,
+            "ndcg@5": 1.0,
+            "precision@5": 1.0,
+            "ndcg@10": 1.0,
+            "precision@10": 1.0
+          },
+          {
+            "query_id": "Q019",
+            "mrr": 1.0,
+            "map": 0.526316,
+            "ndcg@5": 1.0,
+            "precision@5": 1.0,
+            "ndcg@10": 0.860634,
+            "precision@10": 1.0
+          },
+          {
+            "query_id": "Q020",
+            "mrr": 1.0,
+            "map": 0.625,
+            "ndcg@5": 0.91253,
+            "precision@5": 1.0,
+            "ndcg@10": 0.943238,
+            "precision@10": 1.0
+          },
+          {
+            "query_id": "Q021",
+            "mrr": 1.0,
+            "map": 0.526316,
+            "ndcg@5": 1.0,
+            "precision@5": 1.0,
+            "ndcg@10": 1.0,
+            "precision@10": 1.0
+          },
+          {
+            "query_id": "Q022",
+            "mrr": 1.0,
+            "map": 0.833333,
+            "ndcg@5": 1.0,
+            "precision@5": 1.0,
+            "ndcg@10": 0.947734,
+            "precision@10": 1.0
+          },
+          {
+            "query_id": "Q023",
+            "mrr": 1.0,
+            "map": 0.777778,
+            "ndcg@5": 1.0,
+            "precision@5": 1.0,
+            "ndcg@10": 0.897428,
+            "precision@10": 0.7
+          },
+          {
+            "query_id": "Q024",
+            "mrr": 1.0,
+            "map": 0.666667,
+            "ndcg@5": 1.0,
+            "precision@5": 1.0,
+            "ndcg@10": 0.953713,
+            "precision@10": 1.0
+          },
+          {
+            "query_id": "Q025",
+            "mrr": 1.0,
+            "map": 0.5,
+            "ndcg@5": 1.0,
+            "precision@5": 1.0,
+            "ndcg@10": 0.957586,
+            "precision@10": 1.0
+          }
+        ]
+      },
+      "latency": {
+        "mean_ms": 0.752,
+        "median_ms": 0.423,
+        "p95_ms": 2.36,
+        "max_ms": 3.895
+      }
+    },
+    "clip": {
+      "metrics": {
+        "num_queries": 25,
+        "k_values": [
+          5,
+          10
+        ],
+        "summary": {
+          "mrr": 0.762444,
+          "map": 0.371366,
+          "ndcg@5": 0.573304,
+          "precision@5": 0.688,
+          "ndcg@10": 0.591601,
+          "precision@10": 0.704
+        },
+        "per_query": [
+          {
+            "query_id": "Q001",
+            "mrr": 1.0,
+            "map": 0.555556,
+            "ndcg@5": 0.857342,
+            "precision@5": 1.0,
+            "ndcg@10": 0.907425,
+            "precision@10": 1.0
+          },
+          {
+            "query_id": "Q002",
+            "mrr": 1.0,
+            "map": 0.543624,
+            "ndcg@5": 0.711274,
+            "precision@5": 0.8,
+            "ndcg@10": 0.67167,
+            "precision@10": 0.9
+          },
+          {
+            "query_id": "Q003",
+            "mrr": 1.0,
+            "map": 0.625,
+            "ndcg@5": 0.815151,
+            "precision@5": 1.0,
+            "ndcg@10": 0.835876,
+            "precision@10": 1.0
+          },
+          {
+            "query_id": "Q004",
+            "mrr": 1.0,
+            "map": 0.488272,
+            "ndcg@5": 1.0,
+            "precision@5": 1.0,
+            "ndcg@10": 0.930569,
+            "precision@10": 0.9
+          },
+          {
+            "query_id": "Q005",
+            "mrr": 0.5,
+            "map": 0.218254,
+            "ndcg@5": 0.345191,
+            "precision@5": 0.4,
+            "ndcg@10": 0.50171,
+            "precision@10": 0.6
+          },
+          {
+            "query_id": "Q006",
+            "mrr": 1.0,
+            "map": 0.5,
+            "ndcg@5": 1.0,
+            "precision@5": 1.0,
+            "ndcg@10": 1.0,
+            "precision@10": 1.0
+          },
+          {
+            "query_id": "Q007",
+            "mrr": 1.0,
+            "map": 0.625,
+            "ndcg@5": 0.773893,
+            "precision@5": 1.0,
+            "ndcg@10": 0.853272,
+            "precision@10": 1.0
+          },
+          {
+            "query_id": "Q008",
+            "mrr": 1.0,
+            "map": 0.588235,
+            "ndcg@5": 1.0,
+            "precision@5": 1.0,
+            "ndcg@10": 1.0,
+            "precision@10": 1.0
+          },
+          {
+            "query_id": "Q009",
+            "mrr": 1.0,
+            "map": 0.503005,
+            "ndcg@5": 0.868795,
+            "precision@5": 0.8,
+            "ndcg@10": 0.790171,
+            "precision@10": 0.8
+          },
+          {
+            "query_id": "Q010",
+            "mrr": 0.25,
+            "map": 0.079167,
+            "ndcg@5": 0.179895,
+            "precision@5": 0.4,
+            "ndcg@10": 0.188349,
+            "precision@10": 0.3
+          },
+          {
+            "query_id": "Q011",
+            "mrr": 0.5,
+            "map": 0.222589,
+            "ndcg@5": 0.514771,
+            "precision@5": 0.6,
+            "ndcg@10": 0.47367,
+            "precision@10": 0.5
+          },
+          {
+            "query_id": "Q012",
+            "mrr": 1.0,
+            "map": 0.325,
+            "ndcg@5": 0.616434,
+            "precision@5": 0.6,
+            "ndcg@10": 0.569839,
+            "precision@10": 0.4
+          },
+          {
+            "query_id": "Q013",
+            "mrr": 0.0,
+            "map": 0.0,
+            "ndcg@5": 0.0,
+            "precision@5": 0.0,
+            "ndcg@10": 0.0,
+            "precision@10": 0.0
+          },
+          {
+            "query_id": "Q014",
+            "mrr": 0.2,
+            "map": 0.068182,
+            "ndcg@5": 0.131205,
+            "precision@5": 0.2,
+            "ndcg@10": 0.238878,
+            "precision@10": 0.3
+          },
+          {
+            "query_id": "Q015",
+            "mrr": 1.0,
+            "map": 0.555556,
+            "ndcg@5": 0.857342,
+            "precision@5": 1.0,
+            "ndcg@10": 0.812746,
+            "precision@10": 1.0
+          },
+          {
+            "query_id": "Q016",
+            "mrr": 0.333333,
+            "map": 0.299725,
+            "ndcg@5": 0.315648,
+            "precision@5": 0.4,
+            "ndcg@10": 0.509615,
+            "precision@10": 0.7
+          },
+          {
+            "query_id": "Q017",
+            "mrr": 1.0,
+            "map": 0.315812,
+            "ndcg@5": 0.461656,
+            "precision@5": 0.8,
+            "ndcg@10": 0.365837,
+            "precision@10": 0.5
+          },
+          {
+            "query_id": "Q018",
+            "mrr": 1.0,
+            "map": 0.468421,
+            "ndcg@5": 0.886947,
+            "precision@5": 1.0,
+            "ndcg@10": 0.814094,
+            "precision@10": 0.9
+          },
+          {
+            "query_id": "Q019",
+            "mrr": 1.0,
+            "map": 0.429177,
+            "ndcg@5": 0.853932,
+            "precision@5": 0.8,
+            "ndcg@10": 0.810532,
+            "precision@10": 0.9
+          },
+          {
+            "query_id": "Q020",
+            "mrr": 1.0,
+            "map": 0.253646,
+            "ndcg@5": 0.390327,
+            "precision@5": 0.6,
+            "ndcg@10": 0.415114,
+            "precision@10": 0.6
+          },
+          {
+            "query_id": "Q021",
+            "mrr": 1.0,
+            "map": 0.526316,
+            "ndcg@5": 0.589044,
+            "precision@5": 1.0,
+            "ndcg@10": 0.638638,
+            "precision@10": 1.0
+          },
+          {
+            "query_id": "Q022",
+            "mrr": 0.111111,
+            "map": 0.025926,
+            "ndcg@5": 0.0,
+            "precision@5": 0.0,
+            "ndcg@10": 0.087461,
+            "precision@10": 0.2
+          },
+          {
+            "query_id": "Q023",
+            "mrr": 0.166667,
+            "map": 0.040741,
+            "ndcg@5": 0.0,
+            "precision@5": 0.0,
+            "ndcg@10": 0.100597,
+            "precision@10": 0.2
+          },
+          {
+            "query_id": "Q024",
+            "mrr": 1.0,
+            "map": 0.526958,
+            "ndcg@5": 0.83042,
+            "precision@5": 0.8,
+            "ndcg@10": 0.84754,
+            "precision@10": 0.9
+          },
+          {
+            "query_id": "Q025",
+            "mrr": 1.0,
+            "map": 0.5,
+            "ndcg@5": 0.333333,
+            "precision@5": 1.0,
+            "ndcg@10": 0.426412,
+            "precision@10": 1.0
+          }
+        ]
+      },
+      "latency": {
+        "mean_ms": 24.692,
+        "median_ms": 24.503,
+        "p95_ms": 27.057,
+        "max_ms": 28.271
+      }
+    }
+  }
+}

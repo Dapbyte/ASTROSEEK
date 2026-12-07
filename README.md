@@ -47,13 +47,14 @@ Gambar dan CSV mentah **tidak disimpan di Git** (ukurannya ±2 GB)
 
 ## Memakai dataset yang sudah ada 
 
-1. Download File dataset melalui Google Drive
-2. Letakkan persis di `Datasets/full_dataset.csv` dan `Datasets/Image/`.
-3. Jalankan pipeline korpus:
+1. Ekstrak arsip `Datasets_astroseek.zip` (atau unduh dari Google Drive tim) ke folder `Datasets/` sehingga tersedia `Datasets/full_dataset.csv` dan `Datasets/Image/`.
+2. Jalankan pipeline validasi korpus:
 
 ```bash
 python app/prepare_corpus.py
 ```
+
+Hasilnya berupa `Datasets/metadata.csv` (8.149 dokumen tervalidasi), `Datasets/manifest.csv`, `Datasets/excluded_items.csv`, dan `Datasets/validation_report.json`. Rincian skema ada di [`docs/CORPUS_SCHEMA.md`](docs/CORPUS_SCHEMA.md) dan [`docs/DATA_CARD.md`](docs/DATA_CARD.md).
 
 ## BM25 (baseline leksikal — Anggota 3)
 
@@ -89,10 +90,42 @@ search_bm25("carina nebula", top_k=10)
 
 | Anggota | Peran | Status |
 |---|---|---|
-| 1 | CLIP + FAISS | Implementasi tersedia |
-| 2 | Arsitektur & korpus (scraper ESO) | Scraper tersedia |
-| 3 | Indexing & baseline BM25 | Selesai (modul, indeks, tes, dokumentasi) |
-| 4 | Antarmuka Streamlit & evaluasi | Belum ada di branch ini |
+| 1 | CLIP + FAISS | Selesai (modul, indeks penuh 8.149 gambar, uji & benchmark `clip_check.py`) |
+| 2 | Arsitektur & korpus (scraper ESO) | Selesai (`prepare_corpus.py`, 8.149 dokumen tervalidasi, `DATA_CARD.md`) |
+| 3 | Indexing & baseline BM25 | Selesai (modul, indeks penuh, tes, dokumentasi) |
+| 4 | Antarmuka React + Vite + FastAPI & evaluasi | Selesai lokal P0 (API FastAPI, UI React, benchmark 25 kueri + 464 qrels, `scripts/start_demo.ps1`); deploy Vercel + drill P1 menunggu sesi live |
+
+## Menjalankan Aplikasi Web (Lokal & Demo Quick Tunnel)
+
+```powershell
+# 1. Mode cepat via skrip demo (mengaktifkan cache CLIP offline, --workers 1, dan opsional Quick Tunnel)
+.\scripts\start_demo.ps1 -Mode local
+.\scripts\start_demo.ps1 -Mode tunnel -WarmupClip
+
+# Atau jalankan manual:
+python -m uvicorn app.api.main:app --host 127.0.0.1 --port 8000 --workers 1
+
+# 2. Jalankan frontend React + Vite di terminal terpisah
+cd frontend
+npm install
+npm run dev
+```
+
+Untuk demo publik 0 biaya via Vercel, jalankan `cloudflared tunnel --url http://127.0.0.1:8000` lalu arahkan `VITE_API_BASE_URL` dan `VITE_ASSET_BASE_URL` ke URL HTTPS Quick Tunnel tersebut (atau buka URL Vercel dengan parameter `?tunnel=https://<id>.trycloudflare.com`).
+
+## Evaluasi BM25 vs CLIP
+
+```powershell
+# Hasilkan kandidat pooling BM25 + CLIP
+python -m app.evaluation.evaluate --methods bm25 clip --top-k 10 --pool-out evaluation/pool_candidates.csv
+
+# Hitung nDCG@5, nDCG@10, MRR, MAP, Precision@K, dan latensi
+python -m app.evaluation.evaluate --methods bm25 clip --top-k 10 --k-values 5 10
+```
+
+## Spesifikasi & Dokumentasi Desain
+
+Peta lengkap spesifikasi produk, UI dark theme, kontrak API/data, protokol evaluasi, dan rencana deployment nol biaya tersedia pada [`ASTROSEEK_SDD.md`](ASTROSEEK_SDD.md) dan modul-modulnya di [`docs/specs/`](docs/specs/).
 
 ## Korpus, etika, dan lisensi
 
