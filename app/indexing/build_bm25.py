@@ -24,7 +24,7 @@ import json
 import logging
 import sys
 from pathlib import Path
-from typing import List, Optional, Sequence
+from typing import Any, List, Mapping, Optional, Sequence
 
 from app.retrieval.bm25 import (
     DEFAULT_B,
@@ -74,21 +74,88 @@ def read_records(metadata_path: Path) -> List[dict]:
     return frame.to_dict("records")
 
 
+def build_from_records(
+    records: Sequence[Mapping[str, Any]],
+    output_path: Path,
+    *,
+    text_fields: Sequence[str] = DEFAULT_TEXT_FIELDS,
+    field_weights: Optional[Mapping[str, float]] = None,
+    k1: float = DEFAULT_K1,
+    b: float = DEFAULT_B,
+    keep_empty: bool = True,
+) -> BM25Index:
+    """Bangun indeks dari daftar record metadata lalu simpan ke ``output_path``.
+
+    Ini adalah titik sambung tunggal: baik CSV mentah maupun lapisan data
+    Anggota 2 pada akhirnya memanggil fungsi ini, sehingga parameter dan format
+    indeks selalu identik.
+    """
+    index = build_index(
+        records,
+        text_fields=text_fields,
+        field_weights=field_weights,
+        k1=k1,
+        b=b,
+        keep_empty=keep_empty,
+    )
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    index.save(output_path)
+    return index
+
+
 def build_from_metadata(
     metadata_path: Path,
     output_path: Path,
     *,
     text_fields: Sequence[str] = DEFAULT_TEXT_FIELDS,
+    field_weights: Optional[Mapping[str, float]] = None,
     k1: float = DEFAULT_K1,
     b: float = DEFAULT_B,
     keep_empty: bool = True,
 ) -> BM25Index:
-    """Bangun dan simpan indeks dari sebuah file metadata."""
-    records = read_records(metadata_path)
-    index = build_index(records, text_fields=text_fields, k1=k1, b=b, keep_empty=keep_empty)
-    output_path.parent.mkdir(parents=True, exist_ok=True)
-    index.save(output_path)
-    return index
+    """Bangun dan simpan indeks dari sebuah file metadata (jalur CSV langsung)."""
+    return build_from_records(
+        read_records(metadata_path),
+        output_path,
+        text_fields=text_fields,
+        field_weights=field_weights,
+        k1=k1,
+        b=b,
+        keep_empty=keep_empty,
+    )
+
+
+def build_from_data_layer(
+    metadata_path: Optional[Path] = None,
+    output_path: Optional[Path] = None,
+    *,
+    text_fields: Sequence[str] = DEFAULT_TEXT_FIELDS,
+    field_weights: Optional[Mapping[str, float]] = None,
+    k1: float = DEFAULT_K1,
+    b: float = DEFAULT_B,
+    keep_empty: bool = True,
+) -> BM25Index:
+    """Bangun indeks dari lapisan data korpus Anggota 2 (``app.data``).
+
+    Memakai ``app.data.load_metadata`` yang sudah memvalidasi kolom wajib dan
+    menolak ``image_id`` ganda. Dengan begitu indeks BM25 dijamin dibangun dari
+    korpus yang sama persis dengan yang dipakai CLIP dan antarmuka, bukan dari
+    pembacaan CSV yang berbeda. Path default mengikuti
+    ``app.data.metadata_store.DEFAULT_METADATA_PATH`` (``Datasets/metadata.csv``).
+    """
+    from app.data import load_metadata
+
+    frame, _ = load_metadata(metadata_path)
+    target = Path(output_path) if output_path else default_index_path()
+    return build_from_records(
+        frame.to_dict("records"),
+        target,
+        text_fields=text_fields,
+        field_weights=field_weights,
+        k1=k1,
+        b=b,
+        keep_empty=keep_empty,
+    )
 
 
 def _repo_root() -> Path:
@@ -108,6 +175,12 @@ def _main(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument("--k1", type=float, default=DEFAULT_K1)
     parser.add_argument("--b", type=float, default=DEFAULT_B)
     parser.add_argument(
+        "--from-data",
+        action="store_true",
+        help="bangun dari lapisan data app.data (validasi korpus Anggota 2); "
+        "pakai ini agar indeks identik dengan korpus CLIP/UI",
+    )
+    parser.add_argument(
         "--drop-empty",
         action="store_true",
         help="lewati dokumen tanpa token (default: tetap disimpan agar image_id tidak hilang)",
@@ -117,25 +190,37 @@ def _main(argv: Optional[Sequence[str]] = None) -> int:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(levelname)-8s | %(message)s")
 
     repo_root = _repo_root()
-    metadata_path = Path(args.metadata) if args.metadata else discover_metadata(repo_root)
-    if metadata_path is None or not metadata_path.is_file():
-        raise SystemExit(
-            "Metadata korpus tidak ditemukan. Jalankan scraper Anggota 2 lebih dulu, "
-            "lalu tentukan path dengan --metadata."
-        )
-
     output_path = Path(args.out) if args.out else default_index_path()
-    logger.info("Metadata : %s", metadata_path)
-    logger.info("Indeks   : %s", output_path)
 
-    index = build_from_metadata(
-        metadata_path,
-        output_path,
-        text_fields=args.fields,
-        k1=args.k1,
-        b=args.b,
-        keep_empty=not args.drop_empty,
-    )
+    if args.from_data:
+        logger.info("Sumber   : lapisan data app.data (Anggota 2)")
+        logger.info("Indeks   : %s", output_path)
+        index = build_from_data_layer(
+            Path(args.metadata) if args.metadata else None,
+            output_path,
+            text_fields=args.fields,
+            k1=args.k1,
+            b=args.b,
+            keep_empty=not args.drop_empty,
+        )
+    else:
+        metadata_path = Path(args.metadata) if args.metadata else discover_metadata(repo_root)
+        if metadata_path is None or not metadata_path.is_file():
+            raise SystemExit(
+                "Metadata korpus tidak ditemukan. Jalankan pipeline korpus Anggota 2 "
+                "(`python app/prepare_corpus.py`) atau tentukan path dengan --metadata. "
+                "Gunakan --from-data untuk membangun lewat lapisan app.data."
+            )
+        logger.info("Metadata : %s", metadata_path)
+        logger.info("Indeks   : %s", output_path)
+        index = build_from_metadata(
+            metadata_path,
+            output_path,
+            text_fields=args.fields,
+            k1=args.k1,
+            b=args.b,
+            keep_empty=not args.drop_empty,
+        )
 
     summary = {
         "documents": index.size,
