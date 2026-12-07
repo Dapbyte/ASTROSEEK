@@ -1,0 +1,43 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --astro-bg: #0B0D12;
+  --astro-panel: #14171F;
+  --astro-sidebar: #191B20;
+  --astro-surface: #20232A;
+  --astro-elevated: #272B33;
+  --astro-text: #E8EAF0;
+  --astro-secondary: #A1A6B3;
+  --astro-muted: #737987;
+  --astro-border: #303540;
+  --astro-accent: #8B9CFF;
+  --astro-cta: #C7D5FE;
+  --astro-glow: rgba(49, 82, 190, 0.22);
+}
+
+html,
+body {
+  background-color: var(--astro-bg);
+  color: var(--astro-text);
+  font-family: Inter, system-ui, -apple-system, sans-serif;
+}
+
+.astro-empty-glow {
+  background: radial-gradient(
+    ellipse 60% 45% at 50% 42%,
+    var(--astro-glow) 0%,
+    rgba(11, 13, 18, 0) 75%
+  );
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
