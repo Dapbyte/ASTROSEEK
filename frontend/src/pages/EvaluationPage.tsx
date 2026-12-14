@@ -1,4 +1,4 @@
-import { Loader2, Search } from "lucide-react";
+import { Loader2, RotateCcw, Search } from "lucide-react";
 import { motion } from "framer-motion";
 import { useEffect, useMemo, useState } from "react";
 import { EvaluationCharts } from "../components/results/EvaluationCharts";
@@ -10,6 +10,7 @@ import {
   computeLiveMetrics,
   computeOverlapStats,
   type ComparisonWinner,
+  type QueryJudgments,
 } from "../lib/liveEvaluation";
 
 interface EvaluationPageProps {
@@ -18,6 +19,8 @@ interface EvaluationPageProps {
   clipResponse?: SearchResponse | null;
   isLoading?: boolean;
   onRunComparison?: (query: string) => void;
+  judgments?: QueryJudgments;
+  onClearJudgments?: () => void;
 }
 
 function WinnerBadge({ winner }: { winner: ComparisonWinner }) {
@@ -42,6 +45,9 @@ function WinnerBadge({ winner }: { winner: ComparisonWinner }) {
       </span>
     );
   }
+  if (winner === "incomparable") {
+    return <span className="text-[10px] text-[#737987]">Skala beda</span>;
+  }
   return <span className="text-[#737987]">—</span>;
 }
 
@@ -51,6 +57,8 @@ export function EvaluationPage({
   clipResponse = null,
   isLoading = false,
   onRunComparison,
+  judgments = {},
+  onClearJudgments,
 }: EvaluationPageProps) {
   const [inputQuery, setInputQuery] = useState(activeQuery);
 
@@ -74,9 +82,17 @@ export function EvaluationPage({
   );
   const comparisonRows = useMemo(
     () =>
-      buildComparisonRows(bm25Response, clipResponse, bm25Metrics, clipMetrics),
-    [bm25Metrics, clipMetrics, bm25Response, clipResponse]
+      buildComparisonRows(
+        activeQuery,
+        bm25Response,
+        clipResponse,
+        bm25Metrics,
+        clipMetrics,
+        judgments
+      ),
+    [activeQuery, bm25Metrics, clipMetrics, bm25Response, clipResponse, judgments]
   );
+  const judgedTotal = Object.keys(judgments).length;
 
   const hasLiveResults = Boolean(bm25Response || clipResponse);
   const needsBothRun = Boolean(
@@ -177,22 +193,41 @@ export function EvaluationPage({
         {hasLiveResults ? (
           <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#303540] bg-[#0B0D12]/60 px-3.5 py-2.5 text-xs text-[#A1A6B3]">
-              <span>
-                Kueri aktif:{" "}
-                <strong className="text-[#E8EAF0]">"{activeQuery}"</strong>
-              </span>
-              <span>
-                Sama:{" "}
-                <strong className="text-[#C7D5FE]">
-                  {overlapStats.overlap} ({overlapStats.overlapPct}%)
-                </strong>{" "}
-                · Unik BM25:{" "}
-                <strong className="text-[#E8EAF0]">{overlapStats.uniqueBm25}</strong>{" "}
-                · Unik CLIP:{" "}
-                <strong className="text-emerald-300">
-                  {overlapStats.uniqueClip}
-                </strong>
-              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                <span>
+                  Kueri aktif:{" "}
+                  <strong className="text-[#E8EAF0]">"{activeQuery}"</strong>
+                </span>
+                {judgedTotal > 0 && (
+                  <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-medium text-emerald-300">
+                    {judgedTotal} dinilai live
+                  </span>
+                )}
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span>
+                  Sama:{" "}
+                  <strong className="text-[#C7D5FE]">
+                    {overlapStats.overlap} ({overlapStats.overlapPct}%)
+                  </strong>{" "}
+                  · Unik BM25:{" "}
+                  <strong className="text-[#E8EAF0]">{overlapStats.uniqueBm25}</strong>{" "}
+                  · Unik CLIP:{" "}
+                  <strong className="text-emerald-300">
+                    {overlapStats.uniqueClip}
+                  </strong>
+                </span>
+                {judgedTotal > 0 && onClearJudgments && (
+                  <button
+                    type="button"
+                    onClick={onClearJudgments}
+                    className="inline-flex items-center gap-1 rounded-md border border-[#303540] px-2 py-0.5 text-[11px] text-[#A1A6B3] transition-colors hover:border-rose-500/50 hover:text-rose-300"
+                  >
+                    <RotateCcw className="h-3 w-3" />
+                    <span>Reset penilaian</span>
+                  </button>
+                )}
+              </div>
             </div>
 
             <div className="overflow-x-auto">
