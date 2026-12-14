@@ -15,11 +15,28 @@ import {
 } from "./features/search/cache";
 import { useHealthQuery } from "./features/search/hooks";
 import type { SearchMethod, SearchMode } from "./features/search/types";
+import {
+  normalizeQueryKey,
+  type QueryJudgments,
+  type RelevanceVote,
+} from "./lib/liveEvaluation";
 import { AboutPage } from "./pages/AboutPage";
 import { EvaluationPage } from "./pages/EvaluationPage";
 import { SearchPage } from "./pages/SearchPage";
 
 const RECENT_KEY = "astroseek_recent_searches";
+const JUDGMENTS_KEY = "astroseek_live_judgments_v1";
+
+function loadJudgmentsByQuery(): Record<string, QueryJudgments> {
+  try {
+    const raw = window.sessionStorage.getItem(JUDGMENTS_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch {
+    return {};
+  }
+}
 
 const EMPTY_PANEL: MethodPanelState = {
   data: null,
@@ -76,8 +93,55 @@ function AstroSeekAppContent() {
   const [hasActiveView, setHasActiveView] = useState(
     () => initialSession?.hasActiveView ?? false
   );
+  const [judgmentsByQuery, setJudgmentsByQuery] = useState<
+    Record<string, QueryJudgments>
+  >(() => loadJudgmentsByQuery());
 
   const requestSeqRef = useRef(0);
+
+  useEffect(() => {
+    try {
+      window.sessionStorage.setItem(
+        JUDGMENTS_KEY,
+        JSON.stringify(judgmentsByQuery)
+      );
+    } catch {
+      // ignore storage errors
+    }
+  }, [judgmentsByQuery]);
+
+  const activeQueryKey = normalizeQueryKey(activeQuery);
+  const activeJudgments: QueryJudgments = activeQueryKey
+    ? judgmentsByQuery[activeQueryKey] ?? {}
+    : {};
+
+  const handleVoteRelevance = useCallback(
+    (imageId: string, vote: RelevanceVote) => {
+      const qKey = normalizeQueryKey(activeQuery);
+      if (!qKey) return;
+      setJudgmentsByQuery((prev) => {
+        const current = { ...(prev[qKey] ?? {}) };
+        if (current[imageId] === vote) {
+          delete current[imageId];
+        } else {
+          current[imageId] = vote;
+        }
+        return { ...prev, [qKey]: current };
+      });
+    },
+    [activeQuery]
+  );
+
+  const handleClearJudgments = useCallback(() => {
+    const qKey = normalizeQueryKey(activeQuery);
+    if (!qKey) return;
+    setJudgmentsByQuery((prev) => {
+      if (!(qKey in prev)) return prev;
+      const next = { ...prev };
+      delete next[qKey];
+      return next;
+    });
+  }, [activeQuery]);
 
   useEffect(() => {
     saveSearchSession({
@@ -109,6 +173,12 @@ function AstroSeekAppContent() {
   const handleResetSearch = useCallback(() => {
     requestSeqRef.current += 1;
     clearSearchSession();
+    try {
+      window.sessionStorage.removeItem(JUDGMENTS_KEY);
+    } catch {
+      // ignore storage errors
+    }
+    setJudgmentsByQuery({});
     setQuery("");
     setActiveQuery("");
     setBm25Panel(EMPTY_PANEL);
@@ -279,6 +349,9 @@ function AstroSeekAppContent() {
               hasActiveView={hasActiveView}
               onSubmitSearch={handleSubmitSearch}
               onActivateDemo={handleActivateDemo}
+              judgments={activeJudgments}
+              onVoteRelevance={handleVoteRelevance}
+              onClearJudgments={handleClearJudgments}
             />
           }
         />
@@ -290,6 +363,8 @@ function AstroSeekAppContent() {
               bm25Response={bm25Panel.data}
               clipResponse={clipPanel.data}
               isLoading={isAnyLoading}
+              judgments={activeJudgments}
+              onClearJudgments={handleClearJudgments}
               onRunComparison={(q) => {
                 setMode("both");
                 handleSubmitSearch(q, "both", topK);
