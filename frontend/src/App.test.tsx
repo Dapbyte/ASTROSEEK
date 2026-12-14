@@ -147,12 +147,13 @@ describe("Alur UI AstroSeek berbahasa Indonesia", () => {
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     });
 
-    // Buka modal evaluasi ringkas dari flying button
+    // Buka modal evaluasi ringkas dari flying button (harus menampilkan angka dinamis hasil aktif)
     const flyBtn = screen.getByRole("button", { name: "Evaluasi BM25" });
     fireEvent.click(flyBtn);
     const evalModal = screen.getByRole("dialog");
     expect(evalModal).toHaveTextContent("Evaluasi BM25");
-    expect(evalModal).toHaveTextContent("0.8724");
+    expect(evalModal).toHaveTextContent("9.2500");
+    expect(evalModal).toHaveTextContent("12.40 ms");
     fireEvent.click(within(evalModal).getByRole("button", { name: "Tutup" }));
     await waitFor(() => {
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
@@ -240,7 +241,11 @@ describe("Alur UI AstroSeek berbahasa Indonesia", () => {
 
     const flyBtn = screen.getByRole("button", { name: "Evaluasi BM25 & CLIP" });
     fireEvent.click(flyBtn);
-    expect(screen.getByRole("dialog")).toHaveTextContent("Perbandingan BM25 & CLIP");
+    const compareModal = screen.getByRole("dialog");
+    expect(compareModal).toHaveTextContent("Perbandingan BM25 & CLIP");
+    expect(compareModal).toHaveTextContent("8.1000");
+    expect(compareModal).toHaveTextContent("4.20 ms");
+    expect(compareModal).not.toHaveTextContent("Skor mentah BM25 dan CLIP tidak dibandingkan langsung.");
   });
 
   it("menampilkan banner offline dan mendukung perbandingan mode demo terekam BM25 dan CLIP", async () => {
