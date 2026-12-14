@@ -282,7 +282,21 @@ function AstroSeekAppContent() {
             />
           }
         />
-        <Route path="/evaluation" element={<EvaluationPage />} />
+        <Route
+          path="/evaluation"
+          element={
+            <EvaluationPage
+              activeQuery={activeQuery}
+              bm25Response={bm25Panel.data}
+              clipResponse={clipPanel.data}
+              isLoading={isAnyLoading}
+              onRunComparison={(q) => {
+                setMode("both");
+                handleSubmitSearch(q, "both", topK);
+              }}
+            />
+          }
+        />
         <Route path="/about" element={<AboutPage />} />
       </Routes>
     </AppShell>
