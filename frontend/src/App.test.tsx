@@ -274,21 +274,61 @@ describe("Alur UI AstroSeek berbahasa Indonesia", () => {
     });
   });
 
-  it("menampilkan metrik evaluasi ringkas berbahasa Indonesia di rute /evaluation", async () => {
+  it("menampilkan metrik evaluasi ringkas dan perbandingan dinamis langsung di rute /evaluation", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () =>
-        new Response(
-          JSON.stringify({
-            status: "ok",
-            service: "astroseek-api",
-            bm25_ready: true,
-            clip_ready: true,
-            corpus_version: "abc123",
-          }),
-          { status: 200, headers: { "Content-Type": "application/json" } }
-        )
-      )
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        if (url.endsWith("/health")) {
+          return new Response(
+            JSON.stringify({
+              status: "ok",
+              service: "astroseek-api",
+              bm25_ready: true,
+              clip_ready: true,
+              corpus_version: "abc123",
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } }
+          );
+        }
+        if (url.endsWith("/search")) {
+          const body = JSON.parse(String(init?.body || "{}"));
+          const method = body.method as "bm25" | "clip";
+          return new Response(
+            JSON.stringify({
+              query: body.query,
+              method,
+              top_k: body.top_k,
+              total: 1,
+              latency_ms: method === "bm25" ? 2.5 : 19.8,
+              results: [
+                {
+                  rank: 1,
+                  image_id: method === "bm25" ? "eso1111a" : "eso2222b",
+                  score: method === "bm25" ? 11.75 : 0.3456,
+                  method,
+                  title: method === "bm25" ? "Hasil BM25" : "Hasil CLIP",
+                  description: null,
+                  object_name: null,
+                  category: "Galaxies",
+                  distance: null,
+                  release_date: null,
+                  image_key: null,
+                  local_image_url: null,
+                  source_image_url: null,
+                  source_url: "https://www.eso.org/public/images/eso1111a/",
+                  image_credit: "ESO",
+                  license_information: "CC BY 4.0",
+                  license_url: "https://www.eso.org/public/copyright/",
+                  has_image: false,
+                },
+              ],
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } }
+          );
+        }
+        return new Response("Not found", { status: 404 });
+      })
     );
     window.history.pushState({}, "", "/evaluation");
     renderApp();
@@ -296,6 +336,18 @@ describe("Alur UI AstroSeek berbahasa Indonesia", () => {
     expect(screen.getByRole("heading", { name: "Evaluasi Metode" })).toBeInTheDocument();
     expect(screen.getByText("0.8724")).toBeInTheDocument();
     expect(screen.getByText("0.5916")).toBeInTheDocument();
+
+    // Jalankan perbandingan dinamis langsung dari halaman /evaluation
+    const evalInput = screen.getByLabelText("Kueri perbandingan langsung");
+    fireEvent.change(evalInput, { target: { value: "spiral galaxy" } });
+    fireEvent.click(screen.getByRole("button", { name: "Bandingkan" }));
+
+    await waitFor(() => {
+      expect(screen.getAllByText("11.7500").length).toBeGreaterThan(0);
+      expect(screen.getAllByText("0.3456").length).toBeGreaterThan(0);
+      expect(screen.getByText("2.50 ms")).toBeInTheDocument();
+      expect(screen.getByText("19.80 ms")).toBeInTheDocument();
+    });
   });
 
   it("menyimpan cache pencarian dan mempertahankan hasil saat berpindah tab maupun dimuat ulang", async () => {
