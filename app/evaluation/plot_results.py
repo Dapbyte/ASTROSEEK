@@ -5,7 +5,6 @@ from __future__ import annotations
 import argparse
 import csv
 import json
-import shutil
 from pathlib import Path
 from typing import Dict, List, Optional, Sequence
 
@@ -13,7 +12,6 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_SUMMARY_PATH = REPO_ROOT / "evaluation" / "results" / "evaluation_summary.json"
 DEFAULT_QUERIES_PATH = REPO_ROOT / "evaluation" / "queries.csv"
 DEFAULT_OUT_PATH = REPO_ROOT / "evaluation" / "results" / "bm25_vs_clip_comparison.png"
-FRONTEND_PUBLIC_CHART = REPO_ROOT / "frontend" / "public" / "bm25_vs_clip_comparison.png"
 
 
 def load_query_labels(queries_path: Path) -> Dict[str, str]:
@@ -51,9 +49,9 @@ def generate_comparison_chart(
 
     qids = sorted(bm25_pq.keys(), key=lambda q: bm25_pq[q] - clip_pq.get(q, 0.0))
 
-    fig = plt.figure(figsize=(15, 8.5), dpi=160)
+    fig = plt.figure(figsize=(17, 9), dpi=160)
     fig.patch.set_facecolor("#0F1219")
-    gs = fig.add_gridspec(2, 2, width_ratios=[1.05, 1.45], height_ratios=[1.2, 1.0], wspace=0.28, hspace=0.35)
+    gs = fig.add_gridspec(2, 2, width_ratios=[1.0, 1.35], height_ratios=[1.2, 1.0], wspace=0.68, hspace=0.38)
 
     bm25_color = "#7C91FF"
     clip_color = "#34D399"
@@ -163,8 +161,6 @@ def generate_comparison_chart(
     out_path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out_path, dpi=160, bbox_inches="tight", facecolor=fig.get_facecolor())
     plt.close(fig)
-    if FRONTEND_PUBLIC_CHART.parent.is_dir() and out_path.resolve() != FRONTEND_PUBLIC_CHART.resolve():
-        shutil.copy2(out_path, FRONTEND_PUBLIC_CHART)
     return out_path
 
 
