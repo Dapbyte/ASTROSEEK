@@ -466,4 +466,99 @@ describe("Alur UI AstroSeek berbahasa Indonesia", () => {
     });
     expect(window.sessionStorage.getItem("astroseek_search_session_v1")).toBeNull();
   });
+
+  it("menghitung nDCG/MRR/P@K secara live dari penilaian relevansi dan memisahkan penilaian per kueri", async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.endsWith("/health")) {
+        return new Response(
+          JSON.stringify({
+            status: "ok",
+            service: "astroseek-api",
+            bm25_ready: true,
+            clip_ready: true,
+            corpus_version: "abc123",
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        );
+      }
+      if (url.endsWith("/search")) {
+        const body = JSON.parse(String(init?.body || "{}"));
+        const method = body.method as "bm25" | "clip";
+        return new Response(
+          JSON.stringify({
+            query: body.query,
+            method,
+            top_k: body.top_k,
+            total: 1,
+            latency_ms: method === "bm25" ? 3.0 : 21.0,
+            results: [
+              {
+                rank: 1,
+                image_id: method === "bm25" ? "eso_shared" : "eso_clip_only",
+                score: method === "bm25" ? 12.5 : 0.33,
+                method,
+                title: method === "bm25" ? "Objek BM25" : "Objek CLIP",
+                description: null,
+                object_name: null,
+                category: "Nebulae",
+                distance: null,
+                release_date: null,
+                image_key: null,
+                local_image_url: null,
+                source_image_url: null,
+                source_url: "https://www.eso.org/public/images/eso_shared/",
+                image_credit: "ESO",
+                license_information: "CC BY 4.0",
+                license_url: "https://www.eso.org/public/copyright/",
+                has_image: false,
+              },
+            ],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        );
+      }
+      return new Response("Not found", { status: 404 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    renderApp();
+    fireEvent.click(screen.getByRole("button", { name: "Keduanya" }));
+    fireEvent.change(screen.getByPlaceholderText(/Cari galaksi, nebula/i), {
+      target: { value: "kueri satu" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Kirim pencarian/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText("Objek BM25")).toBeInTheDocument();
+      expect(screen.getByText("Objek CLIP")).toBeInTheDocument();
+    });
+
+    // Tandai hasil BM25 Tidak Relevan dan hasil CLIP Relevan
+    fireEvent.click(screen.getByRole("button", { name: "Tandai tidak relevan untuk Objek BM25" }));
+    fireEvent.click(screen.getByRole("button", { name: "Tandai relevan untuk Objek CLIP" }));
+
+    // Buka modal evaluasi: CLIP harus unggul di nDCG@K (Live) dengan 1.0000 vs 0.0000
+    fireEvent.click(screen.getByRole("button", { name: "Evaluasi BM25 & CLIP" }));
+    const modal = screen.getByRole("dialog");
+    expect(modal).toHaveTextContent("nDCG@K (Live)");
+    expect(modal).toHaveTextContent("1.0000");
+    expect(modal).toHaveTextContent("0.0000");
+    expect(modal).toHaveTextContent("Skala beda");
+    fireEvent.click(within(modal).getByRole("button", { name: "Tutup" }));
+
+    // Pindah ke kueri kedua yang memunculkan image_id sama -> status penilaian harus kembali netral
+    const headerInput = screen.getByPlaceholderText(/Cari galaksi, nebula/i);
+    fireEvent.change(headerInput, { target: { value: "kueri dua" } });
+    fireEvent.click(screen.getByRole("button", { name: /Kirim pencarian/i }));
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole("button", { name: "Tandai tidak relevan untuk Objek BM25" })
+      ).toHaveAttribute("aria-pressed", "false");
+      expect(
+        screen.getByRole("button", { name: "Tandai relevan untuk Objek CLIP" })
+      ).toHaveAttribute("aria-pressed", "false");
+    });
+  });
 });
