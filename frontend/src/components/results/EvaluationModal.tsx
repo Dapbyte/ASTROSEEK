@@ -2,7 +2,6 @@ import { ExternalLink, X } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useMemo } from "react";
 import { Link } from "react-router-dom";
-import { EVALUATION_SUMMARY } from "../../data/evaluationSummary";
 import type { SearchMode, SearchResponse } from "../../features/search/types";
 
 interface EvaluationModalProps {
@@ -12,6 +11,96 @@ interface EvaluationModalProps {
   query: string;
   bm25Response: SearchResponse | null;
   clipResponse: SearchResponse | null;
+}
+
+interface LiveMetrics {
+  total: number;
+  latencyMs: number | null;
+  topScore: number | null;
+  avgScore: number | null;
+  minScore: number | null;
+  topTitle: string | null;
+}
+
+type Winner = "bm25" | "clip" | "tie" | null;
+
+function computeLiveMetrics(response: SearchResponse | null): LiveMetrics {
+  if (!response) {
+    return {
+      total: 0,
+      latencyMs: null,
+      topScore: null,
+      avgScore: null,
+      minScore: null,
+      topTitle: null,
+    };
+  }
+  const scores = response.results
+    .map((r) => r.score)
+    .filter((s) => Number.isFinite(s));
+  const topScore = scores.length > 0 ? Math.max(...scores) : null;
+  const minScore = scores.length > 0 ? Math.min(...scores) : null;
+  const avgScore =
+    scores.length > 0
+      ? scores.reduce((sum, s) => sum + s, 0) / scores.length
+      : null;
+
+  return {
+    total: response.total,
+    latencyMs: Number.isFinite(response.latency_ms) ? response.latency_ms : null,
+    topScore,
+    avgScore,
+    minScore,
+    topTitle: response.results[0]?.title || response.results[0]?.image_id || null,
+  };
+}
+
+function compareMetric(
+  bm25Val: number | null,
+  clipVal: number | null,
+  higherIsBetter = true
+): Winner {
+  if (bm25Val === null && clipVal === null) return null;
+  if (bm25Val !== null && clipVal === null) return "bm25";
+  if (bm25Val === null && clipVal !== null) return "clip";
+  if (Math.abs((bm25Val as number) - (clipVal as number)) < 1e-6) return "tie";
+  if (higherIsBetter) {
+    return (bm25Val as number) > (clipVal as number) ? "bm25" : "clip";
+  }
+  return (bm25Val as number) < (clipVal as number) ? "bm25" : "clip";
+}
+
+function formatScore(val: number | null): string {
+  return val === null ? "—" : val.toFixed(4);
+}
+
+function formatLatency(val: number | null): string {
+  return val === null ? "—" : `${val.toFixed(2)} ms`;
+}
+
+function WinnerBadge({ winner }: { winner: Winner }) {
+  if (winner === "bm25") {
+    return (
+      <span className="inline-flex rounded-md bg-[#8B9CFF]/15 px-2 py-0.5 text-[11px] font-medium text-[#8B9CFF]">
+        BM25
+      </span>
+    );
+  }
+  if (winner === "clip") {
+    return (
+      <span className="inline-flex rounded-md bg-emerald-500/15 px-2 py-0.5 text-[11px] font-medium text-emerald-300">
+        CLIP
+      </span>
+    );
+  }
+  if (winner === "tie") {
+    return (
+      <span className="inline-flex rounded-md bg-[#272B33] px-2 py-0.5 text-[11px] font-medium text-[#A1A6B3]">
+        Seri
+      </span>
+    );
+  }
+  return <span className="text-[#737987]">—</span>;
 }
 
 export function EvaluationModal({
@@ -38,17 +127,66 @@ export function EvaluationModal({
     bm25Ids.forEach((id) => {
       if (clipIds.has(id)) overlap += 1;
     });
+    const unionSize = bm25Ids.size + clipIds.size - overlap;
     return {
       overlap,
       uniqueBm25: Math.max(0, bm25Ids.size - overlap),
       uniqueClip: Math.max(0, clipIds.size - overlap),
+      overlapPct: unionSize > 0 ? Math.round((overlap / unionSize) * 100) : 0,
     };
   }, [bm25Response, clipResponse]);
 
-  const bm25Data = EVALUATION_SUMMARY.methods[0];
-  const clipData = EVALUATION_SUMMARY.methods[1];
-  const singleMethod = mode === "bm25" ? bm25Data : clipData;
+  const bm25Metrics = useMemo(
+    () => computeLiveMetrics(bm25Response),
+    [bm25Response]
+  );
+  const clipMetrics = useMemo(
+    () => computeLiveMetrics(clipResponse),
+    [clipResponse]
+  );
+
+  const singleMetrics = mode === "bm25" ? bm25Metrics : clipMetrics;
   const singleResponse = mode === "bm25" ? bm25Response : clipResponse;
+
+  const comparisonRows = useMemo(
+    () => [
+      {
+        label: "Skor Tertinggi (Top-1)",
+        bm25Text: formatScore(bm25Metrics.topScore),
+        clipText: formatScore(clipMetrics.topScore),
+        winner: compareMetric(bm25Metrics.topScore, clipMetrics.topScore, true),
+      },
+      {
+        label: "Rata-rata Skor",
+        bm25Text: formatScore(bm25Metrics.avgScore),
+        clipText: formatScore(clipMetrics.avgScore),
+        winner: compareMetric(bm25Metrics.avgScore, clipMetrics.avgScore, true),
+      },
+      {
+        label: "Skor Terendah",
+        bm25Text: formatScore(bm25Metrics.minScore),
+        clipText: formatScore(clipMetrics.minScore),
+        winner: compareMetric(bm25Metrics.minScore, clipMetrics.minScore, true),
+      },
+      {
+        label: "Jumlah Hasil",
+        bm25Text: bm25Response ? String(bm25Metrics.total) : "—",
+        clipText: clipResponse ? String(clipMetrics.total) : "—",
+        winner: compareMetric(
+          bm25Response ? bm25Metrics.total : null,
+          clipResponse ? clipMetrics.total : null,
+          true
+        ),
+      },
+      {
+        label: "Latensi",
+        bm25Text: formatLatency(bm25Metrics.latencyMs),
+        clipText: formatLatency(clipMetrics.latencyMs),
+        winner: compareMetric(bm25Metrics.latencyMs, clipMetrics.latencyMs, false),
+      },
+    ],
+    [bm25Metrics, clipMetrics, bm25Response, clipResponse]
+  );
 
   const modalTitle =
     mode === "bm25"
@@ -100,17 +238,31 @@ export function EvaluationModal({
               {query && (
                 <div className="rounded-xl border border-[#303540] bg-[#14171F] px-3.5 py-2.5 text-xs text-[#A1A6B3]">
                   {mode === "both" ? (
-                    <span>
-                      Sama: <strong className="text-[#C7D5FE]">{sessionStats.overlap}</strong> · Unik BM25:{" "}
-                      <strong className="text-[#E8EAF0]">{sessionStats.uniqueBm25}</strong> · Unik CLIP:{" "}
-                      <strong className="text-emerald-300">{sessionStats.uniqueClip}</strong>
-                    </span>
+                    <div className="flex flex-wrap items-center justify-between gap-1.5">
+                      <span>
+                        "<strong className="text-[#E8EAF0]">{query}</strong>"
+                      </span>
+                      <span>
+                        Sama:{" "}
+                        <strong className="text-[#C7D5FE]">
+                          {sessionStats.overlap} ({sessionStats.overlapPct}%)
+                        </strong>{" "}
+                        · Unik BM25:{" "}
+                        <strong className="text-[#E8EAF0]">
+                          {sessionStats.uniqueBm25}
+                        </strong>{" "}
+                        · Unik CLIP:{" "}
+                        <strong className="text-emerald-300">
+                          {sessionStats.uniqueClip}
+                        </strong>
+                      </span>
+                    </div>
                   ) : (
                     <span>
                       "<strong className="text-[#E8EAF0]">{query}</strong>" ·{" "}
                       {singleResponse?.total ?? 0} hasil ·{" "}
                       <span className="font-mono text-[#8B9CFF]">
-                        {singleResponse?.latency_ms ?? 0} ms
+                        {formatLatency(singleMetrics.latencyMs)}
                       </span>
                     </span>
                   )}
@@ -125,65 +277,82 @@ export function EvaluationModal({
                         <th className="pb-2">Metrik</th>
                         <th className="pb-2 text-right text-[#8B9CFF]">BM25</th>
                         <th className="pb-2 text-right text-emerald-300">CLIP</th>
+                        <th className="pb-2 text-right">Unggul</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[#303540]/70 text-[#E8EAF0]">
-                      <tr>
-                        <td className="py-2 text-[#A1A6B3]">nDCG@10</td>
-                        <td className="py-2 text-right font-mono">{bm25Data.ndcg10.toFixed(4)}</td>
-                        <td className="py-2 text-right font-mono">{clipData.ndcg10.toFixed(4)}</td>
-                      </tr>
-                      <tr>
-                        <td className="py-2 text-[#A1A6B3]">MRR</td>
-                        <td className="py-2 text-right font-mono">{bm25Data.mrr.toFixed(4)}</td>
-                        <td className="py-2 text-right font-mono">{clipData.mrr.toFixed(4)}</td>
-                      </tr>
-                      <tr>
-                        <td className="py-2 text-[#A1A6B3]">P@10</td>
-                        <td className="py-2 text-right font-mono">{bm25Data.p10.toFixed(4)}</td>
-                        <td className="py-2 text-right font-mono">{clipData.p10.toFixed(4)}</td>
-                      </tr>
-                      <tr>
-                        <td className="py-2 text-[#A1A6B3]">Latensi</td>
-                        <td className="py-2 text-right font-mono">{bm25Data.latencyMs} ms</td>
-                        <td className="py-2 text-right font-mono">{clipData.latencyMs} ms</td>
-                      </tr>
+                      {comparisonRows.map((row) => (
+                        <tr key={row.label}>
+                          <td className="py-2 text-[#A1A6B3]">{row.label}</td>
+                          <td
+                            className={`py-2 text-right font-mono ${
+                              row.winner === "bm25"
+                                ? "font-semibold text-[#C7D5FE]"
+                                : "text-[#E8EAF0]"
+                            }`}
+                          >
+                            {row.bm25Text}
+                          </td>
+                          <td
+                            className={`py-2 text-right font-mono ${
+                              row.winner === "clip"
+                                ? "font-semibold text-emerald-300"
+                                : "text-[#E8EAF0]"
+                            }`}
+                          >
+                            {row.clipText}
+                          </td>
+                          <td className="py-2 text-right">
+                            <WinnerBadge winner={row.winner} />
+                          </td>
+                        </tr>
+                      ))}
                     </tbody>
                   </table>
                   <p className="text-[11px] text-[#737987]">
-                    Skor mentah BM25 dan CLIP tidak dibandingkan langsung.
+                    Skor mentah dan latensi BM25 vs CLIP dibandingkan langsung secara dinamis dari hasil pencarian aktif.
                   </p>
                 </>
               ) : (
                 <>
                   <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
                     <div className="rounded-xl border border-[#303540] bg-[#14171F] p-3">
-                      <p className="text-[11px] text-[#737987]">nDCG@10</p>
+                      <p className="text-[11px] text-[#737987]">Skor Tertinggi</p>
                       <p className="mt-0.5 font-mono text-base font-semibold text-[#C7D5FE]">
-                        {singleMethod.ndcg10.toFixed(4)}
+                        {formatScore(singleMetrics.topScore)}
                       </p>
                     </div>
                     <div className="rounded-xl border border-[#303540] bg-[#14171F] p-3">
-                      <p className="text-[11px] text-[#737987]">MRR</p>
+                      <p className="text-[11px] text-[#737987]">Rata-rata Skor</p>
                       <p className="mt-0.5 font-mono text-base font-semibold text-[#E8EAF0]">
-                        {singleMethod.mrr.toFixed(4)}
+                        {formatScore(singleMetrics.avgScore)}
                       </p>
                     </div>
                     <div className="rounded-xl border border-[#303540] bg-[#14171F] p-3">
-                      <p className="text-[11px] text-[#737987]">P@10</p>
+                      <p className="text-[11px] text-[#737987]">Skor Terendah</p>
                       <p className="mt-0.5 font-mono text-base font-semibold text-[#E8EAF0]">
-                        {singleMethod.p10.toFixed(4)}
+                        {formatScore(singleMetrics.minScore)}
                       </p>
                     </div>
                     <div className="rounded-xl border border-[#303540] bg-[#14171F] p-3">
                       <p className="text-[11px] text-[#737987]">Latensi</p>
                       <p className="mt-0.5 font-mono text-base font-semibold text-[#E8EAF0]">
-                        {singleMethod.latencyMs} ms
+                        {formatLatency(singleMetrics.latencyMs)}
                       </p>
                     </div>
                   </div>
                   <p className="text-xs leading-relaxed text-[#A1A6B3]">
-                    {singleMethod.summary}
+                    {singleMetrics.topTitle ? (
+                      <>
+                        Hasil teratas:{" "}
+                        <strong className="text-[#E8EAF0]">
+                          {singleMetrics.topTitle}
+                        </strong>{" "}
+                        ({singleMetrics.total} hasil ditemukan).
+                      </>
+                    ) : (
+                      "Belum ada hasil untuk dievaluasi pada kueri ini."
+                    )}
                   </p>
                 </>
               )}
