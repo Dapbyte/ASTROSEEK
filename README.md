@@ -19,18 +19,27 @@ AstroSeek/
 ├── Scrapper/                         # Scraper ESO (Anggota 2)
 ├── Datasets/                         # metadata.csv + Image/ (tidak di-commit)
 ├── indexes/
-│   └── bm25/bm25_index.json          # indeks BM25 siap pakai
+│   ├── bm25/bm25_index.json          # indeks BM25 siap pakai
+│   └── clip/                         # indeks FAISS + embeddings CLIP (tidak di-commit)
 ├── app/
+│   ├── api/                          # FastAPI app & endpoint /api/search, /api/images, /api/health
+│   ├── services/                     # dispatcher pencarian, cache thumbnail, metadata store
 │   ├── retrieval/bm25.py             # mesin BM25 + search_bm25() (Anggota 3)
 │   ├── retrieval/clip.py             # text-to-image CLIP + FAISS (Anggota 1)
 │   ├── indexing/build_bm25.py        # pembangun indeks BM25 (Anggota 3)
 │   ├── indexing/build_clip_index.py  # pembangun indeks CLIP (Anggota 1)
-│   └── indexing/benchmark_bm25.py    # benchmark latensi & memori (Anggota 3)
-├── tests/
-│   ├── test_bm25.py                  # unit test BM25 (Anggota 3)
-│   ├── test_clip.py                  # unit test CLIP (Anggota 1)
-│   └── fixtures/sample_metadata.csv  # sampel metadata untuk demo & uji
-├── docs/bm25.md                      # dokumentasi BM25 & keputusan preprocessing
+│   ├── indexing/benchmark_bm25.py    # benchmark latensi & memori (Anggota 3)
+│   └── evaluation/                   # metrik, runner evaluasi (--seed), & generator grafik
+├── frontend/                         # antarmuka React + Vite + TypeScript (Anggota 4)
+├── evaluation/
+│   ├── queries.csv                   # 25 kueri uji seimbang
+│   ├── pool_candidates.csv           # kandidat pooling BM25 + CLIP
+│   ├── qrels.csv                     # 464 relevance judgment (skala 0/1/2)
+│   └── results/                      # evaluation_summary.json & grafik perbandingan PNG
+├── scripts/                          # skrip bantu start_demo.ps1 (lokal & Quick Tunnel)
+├── tests/                            # unit & integration tests (data, BM25, CLIP, API, evaluasi)
+├── docs/                             # dokumentasi korpus, BM25, & spesifikasi modular (specs/)
+├── ASTROSEEK_SDD.md                  # peta spesifikasi desain sistem
 ├── requirements.txt
 └── .github/workflows/ci.yml
 ```
@@ -93,7 +102,7 @@ search_bm25("carina nebula", top_k=10)
 | 1 | CLIP + FAISS | Selesai (modul, indeks penuh 8.149 gambar, uji & benchmark `clip_check.py`) |
 | 2 | Arsitektur & korpus (scraper ESO) | Selesai (`prepare_corpus.py`, 8.149 dokumen tervalidasi, `DATA_CARD.md`) |
 | 3 | Indexing & baseline BM25 | Selesai (modul, indeks penuh, tes, dokumentasi) |
-| 4 | Antarmuka React + Vite + FastAPI & evaluasi | Selesai lokal P0 (API FastAPI, UI React, benchmark 25 kueri + 464 qrels, `scripts/start_demo.ps1`); deploy Vercel + drill P1 menunggu sesi live |
+| 4 | Antarmuka React + Vite + FastAPI & evaluasi | Selesai (API FastAPI, UI React + perbandingan dinamis BM25 vs CLIP, benchmark 25 kueri + 464 qrels, grafik komparasi, error analysis, `scripts/start_demo.ps1`) |
 
 ## Menjalankan Aplikasi Web (Lokal & Demo Quick Tunnel)
 
@@ -115,12 +124,22 @@ Untuk demo publik 0 biaya via Vercel, jalankan `cloudflared tunnel --url http://
 
 ## Evaluasi BM25 vs CLIP
 
+| Metode | nDCG@5 | nDCG@10 | MRR | MAP | P@10 | Latensi Mean | Ukuran Indeks |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| **BM25** | `0.8897` | `0.8724` | `1.0000` | `0.6503` | `0.9360` | `0.75 ms` | `4,39 MB` |
+| **CLIP + FAISS** | `0.5733` | `0.5916` | `0.7624` | `0.3714` | `0.7040` | `24.69 ms` | `15,92 MB` |
+
+![Grafik Perbandingan BM25 vs CLIP](evaluation/results/bm25_vs_clip_comparison.png)
+
 ```powershell
 # Hasilkan kandidat pooling BM25 + CLIP
-python -m app.evaluation.evaluate --methods bm25 clip --top-k 10 --pool-out evaluation/pool_candidates.csv
+python -m app.evaluation.evaluate --methods bm25 clip --top-k 10 --seed 67 --pool-out evaluation/pool_candidates.csv
 
 # Hitung nDCG@5, nDCG@10, MRR, MAP, Precision@K, dan latensi
-python -m app.evaluation.evaluate --methods bm25 clip --top-k 10 --k-values 5 10
+python -m app.evaluation.evaluate --methods bm25 clip --top-k 10 --k-values 5 10 --seed 67
+
+# Hasilkan grafik perbandingan BM25 vs CLIP
+python -m app.evaluation.plot_results
 ```
 
 ## Spesifikasi & Dokumentasi Desain
