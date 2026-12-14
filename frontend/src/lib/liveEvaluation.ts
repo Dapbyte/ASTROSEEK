@@ -1,4 +1,8 @@
+import { EVALUATION_SUMMARY } from "../data/evaluationSummary";
 import type { SearchResponse } from "../features/search/types";
+
+export type RelevanceVote = 0 | 1;
+export type QueryJudgments = Record<string, RelevanceVote>;
 
 export interface LiveMetrics {
   total: number;
@@ -9,7 +13,15 @@ export interface LiveMetrics {
   topTitle: string | null;
 }
 
-export type ComparisonWinner = "bm25" | "clip" | "tie" | null;
+export interface LiveIrMetrics {
+  judgedCount: number;
+  relevantCount: number;
+  precisionAtK: number | null;
+  mrr: number | null;
+  ndcgAtK: number | null;
+}
+
+export type ComparisonWinner = "bm25" | "clip" | "tie" | "incomparable" | null;
 
 export interface OverlapStats {
   overlap: number;
@@ -23,6 +35,20 @@ export interface ComparisonRow {
   bm25Text: string;
   clipText: string;
   winner: ComparisonWinner;
+}
+
+export function normalizeQueryKey(query: string): string {
+  return query.trim().toLowerCase();
+}
+
+export function findBenchmarkForQuery(query: string) {
+  const normalized = normalizeQueryKey(query);
+  if (!normalized) return null;
+  return (
+    EVALUATION_SUMMARY.perQueryNdcg10.find(
+      (entry) => entry.query.trim().toLowerCase() === normalized
+    ) ?? null
+  );
 }
 
 export function computeLiveMetrics(response: SearchResponse | null): LiveMetrics {
@@ -53,6 +79,70 @@ export function computeLiveMetrics(response: SearchResponse | null): LiveMetrics
     avgScore,
     minScore,
     topTitle: response.results[0]?.title || response.results[0]?.image_id || null,
+  };
+}
+
+export function computeLiveIrMetrics(
+  response: SearchResponse | null,
+  judgments: QueryJudgments
+): LiveIrMetrics {
+  if (!response || response.results.length === 0) {
+    return {
+      judgedCount: 0,
+      relevantCount: 0,
+      precisionAtK: null,
+      mrr: null,
+      ndcgAtK: null,
+    };
+  }
+
+  const totalJudgmentsForQuery = Object.keys(judgments).length;
+  if (totalJudgmentsForQuery === 0) {
+    return {
+      judgedCount: 0,
+      relevantCount: 0,
+      precisionAtK: null,
+      mrr: null,
+      ndcgAtK: null,
+    };
+  }
+
+  const k = response.results.length;
+  let judgedCount = 0;
+  let relevantCount = 0;
+  let firstRelRank: number | null = null;
+  let dcg = 0;
+
+  response.results.forEach((item, idx) => {
+    const vote = judgments[item.image_id];
+    if (vote !== undefined) {
+      judgedCount += 1;
+      if (vote === 1) {
+        relevantCount += 1;
+        if (firstRelRank === null) {
+          firstRelRank = idx + 1;
+        }
+        dcg += 1 / Math.log2(idx + 2);
+      }
+    }
+  });
+
+  // Total relevant items in the pooled judgments for this query
+  const pooledRelevantTotal = Object.values(judgments).filter(
+    (v) => v === 1
+  ).length;
+  const idealRelCount = Math.min(k, pooledRelevantTotal);
+  let idcg = 0;
+  for (let i = 0; i < idealRelCount; i += 1) {
+    idcg += 1 / Math.log2(i + 2);
+  }
+
+  return {
+    judgedCount,
+    relevantCount,
+    precisionAtK: relevantCount / k,
+    mrr: firstRelRank !== null ? 1 / firstRelRank : 0,
+    ndcgAtK: idcg > 0 ? dcg / idcg : 0,
   };
 }
 
@@ -99,29 +189,69 @@ export function formatLatency(val: number | null): string {
 }
 
 export function buildComparisonRows(
+  query: string,
   bm25Response: SearchResponse | null,
   clipResponse: SearchResponse | null,
   bm25Metrics: LiveMetrics,
-  clipMetrics: LiveMetrics
+  clipMetrics: LiveMetrics,
+  judgments: QueryJudgments = {}
 ): ComparisonRow[] {
-  return [
+  const rows: ComparisonRow[] = [];
+  const hasLiveJudgments = Object.keys(judgments).length > 0;
+  const bm25Ir = computeLiveIrMetrics(bm25Response, judgments);
+  const clipIr = computeLiveIrMetrics(clipResponse, judgments);
+  const benchmarkMatch = findBenchmarkForQuery(query);
+
+  if (hasLiveJudgments) {
+    rows.push(
+      {
+        label: "nDCG@K (Live)",
+        bm25Text: formatScore(bm25Ir.ndcgAtK),
+        clipText: formatScore(clipIr.ndcgAtK),
+        winner: compareMetric(bm25Ir.ndcgAtK, clipIr.ndcgAtK, true),
+      },
+      {
+        label: "MRR (Live)",
+        bm25Text: formatScore(bm25Ir.mrr),
+        clipText: formatScore(clipIr.mrr),
+        winner: compareMetric(bm25Ir.mrr, clipIr.mrr, true),
+      },
+      {
+        label: "Precision@K (Live)",
+        bm25Text: formatScore(bm25Ir.precisionAtK),
+        clipText: formatScore(clipIr.precisionAtK),
+        winner: compareMetric(bm25Ir.precisionAtK, clipIr.precisionAtK, true),
+      },
+      {
+        label: "Hasil Relevan",
+        bm25Text: bm25Response
+          ? `${bm25Ir.relevantCount}/${bm25Metrics.total}`
+          : "—",
+        clipText: clipResponse
+          ? `${clipIr.relevantCount}/${clipMetrics.total}`
+          : "—",
+        winner: compareMetric(
+          bm25Response ? bm25Ir.relevantCount : null,
+          clipResponse ? clipIr.relevantCount : null,
+          true
+        ),
+      }
+    );
+  } else if (benchmarkMatch) {
+    rows.push({
+      label: `nDCG@10 (qrels ${benchmarkMatch.queryId})`,
+      bm25Text: benchmarkMatch.bm25.toFixed(4),
+      clipText: benchmarkMatch.clip.toFixed(4),
+      winner: compareMetric(benchmarkMatch.bm25, benchmarkMatch.clip, true),
+    });
+  }
+
+  rows.push(
     {
-      label: "Skor Tertinggi (Top-1)",
-      bm25Text: formatScore(bm25Metrics.topScore),
-      clipText: formatScore(clipMetrics.topScore),
-      winner: compareMetric(bm25Metrics.topScore, clipMetrics.topScore, true),
-    },
-    {
-      label: "Rata-rata Skor",
-      bm25Text: formatScore(bm25Metrics.avgScore),
-      clipText: formatScore(clipMetrics.avgScore),
-      winner: compareMetric(bm25Metrics.avgScore, clipMetrics.avgScore, true),
-    },
-    {
-      label: "Skor Terendah",
-      bm25Text: formatScore(bm25Metrics.minScore),
-      clipText: formatScore(clipMetrics.minScore),
-      winner: compareMetric(bm25Metrics.minScore, clipMetrics.minScore, true),
+      label: "Latensi",
+      bm25Text: formatLatency(bm25Metrics.latencyMs),
+      clipText: formatLatency(clipMetrics.latencyMs),
+      winner: compareMetric(bm25Metrics.latencyMs, clipMetrics.latencyMs, false),
     },
     {
       label: "Jumlah Hasil",
@@ -134,10 +264,18 @@ export function buildComparisonRows(
       ),
     },
     {
-      label: "Latensi",
-      bm25Text: formatLatency(bm25Metrics.latencyMs),
-      clipText: formatLatency(clipMetrics.latencyMs),
-      winner: compareMetric(bm25Metrics.latencyMs, clipMetrics.latencyMs, false),
+      label: "Skor Mentah Top-1",
+      bm25Text: formatScore(bm25Metrics.topScore),
+      clipText: formatScore(clipMetrics.topScore),
+      winner: "incomparable",
     },
-  ];
+    {
+      label: "Rata-rata Skor Mentah",
+      bm25Text: formatScore(bm25Metrics.avgScore),
+      clipText: formatScore(clipMetrics.avgScore),
+      winner: "incomparable",
+    }
+  );
+
+  return rows;
 }
