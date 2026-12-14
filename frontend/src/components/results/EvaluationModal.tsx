@@ -3,6 +3,14 @@ import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useMemo } from "react";
 import { Link } from "react-router-dom";
 import type { SearchMode, SearchResponse } from "../../features/search/types";
+import {
+  buildComparisonRows,
+  computeLiveMetrics,
+  computeOverlapStats,
+  formatLatency,
+  formatScore,
+  type ComparisonWinner,
+} from "../../lib/liveEvaluation";
 
 interface EvaluationModalProps {
   open: boolean;
@@ -13,72 +21,7 @@ interface EvaluationModalProps {
   clipResponse: SearchResponse | null;
 }
 
-interface LiveMetrics {
-  total: number;
-  latencyMs: number | null;
-  topScore: number | null;
-  avgScore: number | null;
-  minScore: number | null;
-  topTitle: string | null;
-}
-
-type Winner = "bm25" | "clip" | "tie" | null;
-
-function computeLiveMetrics(response: SearchResponse | null): LiveMetrics {
-  if (!response) {
-    return {
-      total: 0,
-      latencyMs: null,
-      topScore: null,
-      avgScore: null,
-      minScore: null,
-      topTitle: null,
-    };
-  }
-  const scores = response.results
-    .map((r) => r.score)
-    .filter((s) => Number.isFinite(s));
-  const topScore = scores.length > 0 ? Math.max(...scores) : null;
-  const minScore = scores.length > 0 ? Math.min(...scores) : null;
-  const avgScore =
-    scores.length > 0
-      ? scores.reduce((sum, s) => sum + s, 0) / scores.length
-      : null;
-
-  return {
-    total: response.total,
-    latencyMs: Number.isFinite(response.latency_ms) ? response.latency_ms : null,
-    topScore,
-    avgScore,
-    minScore,
-    topTitle: response.results[0]?.title || response.results[0]?.image_id || null,
-  };
-}
-
-function compareMetric(
-  bm25Val: number | null,
-  clipVal: number | null,
-  higherIsBetter = true
-): Winner {
-  if (bm25Val === null && clipVal === null) return null;
-  if (bm25Val !== null && clipVal === null) return "bm25";
-  if (bm25Val === null && clipVal !== null) return "clip";
-  if (Math.abs((bm25Val as number) - (clipVal as number)) < 1e-6) return "tie";
-  if (higherIsBetter) {
-    return (bm25Val as number) > (clipVal as number) ? "bm25" : "clip";
-  }
-  return (bm25Val as number) < (clipVal as number) ? "bm25" : "clip";
-}
-
-function formatScore(val: number | null): string {
-  return val === null ? "—" : val.toFixed(4);
-}
-
-function formatLatency(val: number | null): string {
-  return val === null ? "—" : `${val.toFixed(2)} ms`;
-}
-
-function WinnerBadge({ winner }: { winner: Winner }) {
+function WinnerBadge({ winner }: { winner: ComparisonWinner }) {
   if (winner === "bm25") {
     return (
       <span className="inline-flex rounded-md bg-[#8B9CFF]/15 px-2 py-0.5 text-[11px] font-medium text-[#8B9CFF]">
@@ -120,21 +63,10 @@ export function EvaluationModal({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [open, onClose]);
 
-  const sessionStats = useMemo(() => {
-    const bm25Ids = new Set(bm25Response?.results.map((r) => r.image_id) ?? []);
-    const clipIds = new Set(clipResponse?.results.map((r) => r.image_id) ?? []);
-    let overlap = 0;
-    bm25Ids.forEach((id) => {
-      if (clipIds.has(id)) overlap += 1;
-    });
-    const unionSize = bm25Ids.size + clipIds.size - overlap;
-    return {
-      overlap,
-      uniqueBm25: Math.max(0, bm25Ids.size - overlap),
-      uniqueClip: Math.max(0, clipIds.size - overlap),
-      overlapPct: unionSize > 0 ? Math.round((overlap / unionSize) * 100) : 0,
-    };
-  }, [bm25Response, clipResponse]);
+  const sessionStats = useMemo(
+    () => computeOverlapStats(bm25Response, clipResponse),
+    [bm25Response, clipResponse]
+  );
 
   const bm25Metrics = useMemo(
     () => computeLiveMetrics(bm25Response),
@@ -149,42 +81,8 @@ export function EvaluationModal({
   const singleResponse = mode === "bm25" ? bm25Response : clipResponse;
 
   const comparisonRows = useMemo(
-    () => [
-      {
-        label: "Skor Tertinggi (Top-1)",
-        bm25Text: formatScore(bm25Metrics.topScore),
-        clipText: formatScore(clipMetrics.topScore),
-        winner: compareMetric(bm25Metrics.topScore, clipMetrics.topScore, true),
-      },
-      {
-        label: "Rata-rata Skor",
-        bm25Text: formatScore(bm25Metrics.avgScore),
-        clipText: formatScore(clipMetrics.avgScore),
-        winner: compareMetric(bm25Metrics.avgScore, clipMetrics.avgScore, true),
-      },
-      {
-        label: "Skor Terendah",
-        bm25Text: formatScore(bm25Metrics.minScore),
-        clipText: formatScore(clipMetrics.minScore),
-        winner: compareMetric(bm25Metrics.minScore, clipMetrics.minScore, true),
-      },
-      {
-        label: "Jumlah Hasil",
-        bm25Text: bm25Response ? String(bm25Metrics.total) : "—",
-        clipText: clipResponse ? String(clipMetrics.total) : "—",
-        winner: compareMetric(
-          bm25Response ? bm25Metrics.total : null,
-          clipResponse ? clipMetrics.total : null,
-          true
-        ),
-      },
-      {
-        label: "Latensi",
-        bm25Text: formatLatency(bm25Metrics.latencyMs),
-        clipText: formatLatency(clipMetrics.latencyMs),
-        winner: compareMetric(bm25Metrics.latencyMs, clipMetrics.latencyMs, false),
-      },
-    ],
+    () =>
+      buildComparisonRows(bm25Response, clipResponse, bm25Metrics, clipMetrics),
     [bm25Metrics, clipMetrics, bm25Response, clipResponse]
   );
 
