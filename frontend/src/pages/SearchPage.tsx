@@ -15,6 +15,7 @@ import { SearchComposer } from "../components/search/SearchComposer";
 import { TopKDropdown } from "../components/search/TopKDropdown";
 import { RECORDED_DEMO_QUERIES } from "../data/recordedDemo";
 import type { SearchMode, SearchResult } from "../features/search/types";
+import type { QueryJudgments, RelevanceVote } from "../lib/liveEvaluation";
 
 interface SearchPageProps {
   query: string;
@@ -32,6 +33,9 @@ interface SearchPageProps {
   hasActiveView: boolean;
   onSubmitSearch: (targetQuery?: string, targetMode?: SearchMode, targetTopK?: number) => void;
   onActivateDemo: (demoQuery?: string, targetMode?: SearchMode, targetTopK?: number) => void;
+  judgments: QueryJudgments;
+  onVoteRelevance: (imageId: string, vote: RelevanceVote) => void;
+  onClearJudgments: () => void;
 }
 
 export function SearchPage({
@@ -50,6 +54,9 @@ export function SearchPage({
   hasActiveView,
   onSubmitSearch,
   onActivateDemo,
+  judgments,
+  onVoteRelevance,
+  onClearJudgments,
 }: SearchPageProps) {
   const [selectedItem, setSelectedItem] = useState<{
     item: SearchResult;
@@ -285,6 +292,8 @@ export function SearchPage({
                 topK={topK}
                 bm25={bm25Panel}
                 clip={clipPanel}
+                judgments={judgments}
+                onVoteRelevance={onVoteRelevance}
                 onSelect={(item, recorded) =>
                   setSelectedItem({ item, isRecordedDemo: recorded })
                 }
@@ -330,6 +339,8 @@ export function SearchPage({
                         results={activeSinglePanel.data.results}
                         columns={4}
                         isRecordedDemo={Boolean(activeSinglePanel.data.isRecordedDemo)}
+                        judgments={judgments}
+                        onVoteRelevance={onVoteRelevance}
                         onSelect={(item) =>
                           setSelectedItem({
                             item,
@@ -374,6 +385,8 @@ export function SearchPage({
             query={activeQuery}
             bm25Response={bm25Panel.data}
             clipResponse={clipPanel.data}
+            judgments={judgments}
+            onClearJudgments={onClearJudgments}
           />
         </motion.div>
       )}
