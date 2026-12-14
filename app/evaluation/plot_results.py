@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import shutil
 from pathlib import Path
 from typing import Dict, List, Optional, Sequence
 
@@ -12,6 +13,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_SUMMARY_PATH = REPO_ROOT / "evaluation" / "results" / "evaluation_summary.json"
 DEFAULT_QUERIES_PATH = REPO_ROOT / "evaluation" / "queries.csv"
 DEFAULT_OUT_PATH = REPO_ROOT / "evaluation" / "results" / "bm25_vs_clip_comparison.png"
+FRONTEND_PUBLIC_CHART = REPO_ROOT / "frontend" / "public" / "bm25_vs_clip_comparison.png"
 
 
 def load_query_labels(queries_path: Path) -> Dict[str, str]:
@@ -161,6 +163,8 @@ def generate_comparison_chart(
     out_path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out_path, dpi=160, bbox_inches="tight", facecolor=fig.get_facecolor())
     plt.close(fig)
+    if FRONTEND_PUBLIC_CHART.parent.is_dir() and out_path.resolve() != FRONTEND_PUBLIC_CHART.resolve():
+        shutil.copy2(out_path, FRONTEND_PUBLIC_CHART)
     return out_path
 
 
