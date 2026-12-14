@@ -1,7 +1,7 @@
 import { motion } from "framer-motion";
 import { useMemo, useState } from "react";
 import type { SearchResponse, SearchResult } from "../../features/search/types";
-import type { QueryJudgments, RelevanceVote } from "../../lib/liveEvaluation";
+import { getQrelsForQuery } from "../../lib/liveEvaluation";
 import { StatusBanner } from "../common/StatusBanner";
 import { ResultGrid } from "./ResultGrid";
 import { ResultSkeleton } from "./ResultSkeleton";
@@ -19,8 +19,6 @@ interface ComparisonViewProps {
   clip: MethodPanelState;
   onSelect: (item: SearchResult, isRecordedDemo: boolean) => void;
   onActivateDemo: (query: string) => void;
-  judgments?: QueryJudgments;
-  onVoteRelevance?: (imageId: string, vote: RelevanceVote) => void;
 }
 
 export function ComparisonView({
@@ -30,10 +28,12 @@ export function ComparisonView({
   clip,
   onSelect,
   onActivateDemo,
-  judgments,
-  onVoteRelevance,
 }: ComparisonViewProps) {
   const [hoveredId, setHoveredId] = useState<string | null>(null);
+  const qrelsJudgments = useMemo(
+    () => getQrelsForQuery(query)?.judgments ?? null,
+    [query]
+  );
 
   const { bm25RankById, clipRankById } = useMemo(() => {
     const bMap = new Map<string, number>();
@@ -88,8 +88,7 @@ export function ComparisonView({
         onSelect={(item) => onSelect(item, Boolean(state.data?.isRecordedDemo))}
         highlightedId={hoveredId}
         onHoverId={setHoveredId}
-        judgments={judgments}
-        onVoteRelevance={onVoteRelevance}
+        qrelsJudgments={qrelsJudgments}
         getComparisonTag={(item) => {
           const peerRank = otherRankMap.get(item.image_id);
           return peerRank ? `Sama · #${peerRank}` : null;
