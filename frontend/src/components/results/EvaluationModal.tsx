@@ -1,17 +1,17 @@
-import { ExternalLink, RotateCcw, X } from "lucide-react";
+import { ExternalLink, X } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useMemo } from "react";
 import { Link } from "react-router-dom";
 import type { SearchMode, SearchResponse } from "../../features/search/types";
 import {
   buildComparisonRows,
-  computeLiveIrMetrics,
   computeLiveMetrics,
   computeOverlapStats,
+  computeQrelsIrMetrics,
   formatLatency,
   formatScore,
+  getQrelsForQuery,
   type ComparisonWinner,
-  type QueryJudgments,
 } from "../../lib/liveEvaluation";
 
 interface EvaluationModalProps {
@@ -21,8 +21,6 @@ interface EvaluationModalProps {
   query: string;
   bm25Response: SearchResponse | null;
   clipResponse: SearchResponse | null;
-  judgments?: QueryJudgments;
-  onClearJudgments?: () => void;
 }
 
 function WinnerBadge({ winner }: { winner: ComparisonWinner }) {
@@ -48,9 +46,7 @@ function WinnerBadge({ winner }: { winner: ComparisonWinner }) {
     );
   }
   if (winner === "incomparable") {
-    return (
-      <span className="text-[10px] text-[#737987]">Skala beda</span>
-    );
+    return <span className="text-[10px] text-[#737987]">Skala beda</span>;
   }
   return <span className="text-[#737987]">—</span>;
 }
@@ -62,8 +58,6 @@ export function EvaluationModal({
   query,
   bm25Response,
   clipResponse,
-  judgments = {},
-  onClearJudgments,
 }: EvaluationModalProps) {
   useEffect(() => {
     if (!open) return;
@@ -73,6 +67,8 @@ export function EvaluationModal({
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [open, onClose]);
+
+  const qrelsEntry = useMemo(() => getQrelsForQuery(query), [query]);
 
   const sessionStats = useMemo(
     () => computeOverlapStats(bm25Response, clipResponse),
@@ -91,11 +87,9 @@ export function EvaluationModal({
   const singleMetrics = mode === "bm25" ? bm25Metrics : clipMetrics;
   const singleResponse = mode === "bm25" ? bm25Response : clipResponse;
   const singleIr = useMemo(
-    () => computeLiveIrMetrics(singleResponse, judgments),
-    [singleResponse, judgments]
+    () => computeQrelsIrMetrics(singleResponse, qrelsEntry),
+    [singleResponse, qrelsEntry]
   );
-
-  const judgedTotal = Object.keys(judgments).length;
 
   const comparisonRows = useMemo(
     () =>
@@ -104,10 +98,9 @@ export function EvaluationModal({
         bm25Response,
         clipResponse,
         bm25Metrics,
-        clipMetrics,
-        judgments
+        clipMetrics
       ),
-    [query, bm25Metrics, clipMetrics, bm25Response, clipResponse, judgments]
+    [query, bm25Metrics, clipMetrics, bm25Response, clipResponse]
   );
 
   const modalTitle =
@@ -147,9 +140,9 @@ export function EvaluationModal({
                 >
                   {modalTitle}
                 </h2>
-                {judgedTotal > 0 && (
+                {qrelsEntry && (
                   <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-medium text-emerald-300">
-                    {judgedTotal} dinilai live
+                    qrels.csv · {qrelsEntry.queryId}
                   </span>
                 )}
               </div>
@@ -238,42 +231,30 @@ export function EvaluationModal({
                       ))}
                     </tbody>
                   </table>
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#737987]">
-                    <p>
-                      {judgedTotal > 0
-                        ? "nDCG@K, MRR, dan P@K dihitung live dari penilaian relevansi pada kueri ini."
-                        : "Tandai Relevan / Tidak di kartu hasil untuk menghitung nDCG@K, MRR, & P@K secara live."}
-                    </p>
-                    {judgedTotal > 0 && onClearJudgments && (
-                      <button
-                        type="button"
-                        onClick={onClearJudgments}
-                        className="inline-flex items-center gap-1 rounded-md border border-[#303540] px-2 py-0.5 text-[11px] text-[#A1A6B3] transition-colors hover:border-rose-500/50 hover:text-rose-300"
-                      >
-                        <RotateCcw className="h-3 w-3" />
-                        <span>Reset penilaian</span>
-                      </button>
-                    )}
-                  </div>
+                  <p className="text-[11px] text-[#737987]">
+                    {qrelsEntry
+                      ? `Dihitung otomatis dari ground truth evaluation/qrels.csv (${qrelsEntry.queryId}, skala 0/1/2) terhadap hasil aktif.`
+                      : "Kueri bebas (di luar 25 kueri qrels.csv): menampilkan latensi, jumlah hasil, overlap, dan skor mentah aktual."}
+                  </p>
                 </>
               ) : (
                 <>
-                  {judgedTotal > 0 && (
+                  {qrelsEntry && (
                     <div className="grid grid-cols-3 gap-2.5">
                       <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3">
-                        <p className="text-[11px] text-emerald-200/80">nDCG@K (Live)</p>
+                        <p className="text-[11px] text-emerald-200/80">nDCG@K (qrels)</p>
                         <p className="mt-0.5 font-mono text-base font-semibold text-emerald-200">
                           {formatScore(singleIr.ndcgAtK)}
                         </p>
                       </div>
                       <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3">
-                        <p className="text-[11px] text-emerald-200/80">MRR (Live)</p>
+                        <p className="text-[11px] text-emerald-200/80">MRR (qrels)</p>
                         <p className="mt-0.5 font-mono text-base font-semibold text-emerald-200">
                           {formatScore(singleIr.mrr)}
                         </p>
                       </div>
                       <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3">
-                        <p className="text-[11px] text-emerald-200/80">P@K (Live)</p>
+                        <p className="text-[11px] text-emerald-200/80">P@K (qrels)</p>
                         <p className="mt-0.5 font-mono text-base font-semibold text-emerald-200">
                           {formatScore(singleIr.precisionAtK)}
                         </p>
@@ -306,31 +287,19 @@ export function EvaluationModal({
                       </p>
                     </div>
                   </div>
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs leading-relaxed text-[#A1A6B3]">
-                    <p>
-                      {singleMetrics.topTitle ? (
-                        <>
-                          Hasil teratas:{" "}
-                          <strong className="text-[#E8EAF0]">
-                            {singleMetrics.topTitle}
-                          </strong>{" "}
-                          ({singleMetrics.total} hasil ditemukan).
-                        </>
-                      ) : (
-                        "Belum ada hasil untuk dievaluasi pada kueri ini."
-                      )}
-                    </p>
-                    {judgedTotal > 0 && onClearJudgments && (
-                      <button
-                        type="button"
-                        onClick={onClearJudgments}
-                        className="inline-flex items-center gap-1 rounded-md border border-[#303540] px-2 py-0.5 text-[11px] text-[#A1A6B3] transition-colors hover:border-rose-500/50 hover:text-rose-300"
-                      >
-                        <RotateCcw className="h-3 w-3" />
-                        <span>Reset penilaian</span>
-                      </button>
+                  <p className="text-xs leading-relaxed text-[#A1A6B3]">
+                    {singleMetrics.topTitle ? (
+                      <>
+                        Hasil teratas:{" "}
+                        <strong className="text-[#E8EAF0]">
+                          {singleMetrics.topTitle}
+                        </strong>{" "}
+                        ({singleMetrics.total} hasil ditemukan).
+                      </>
+                    ) : (
+                      "Belum ada hasil untuk dievaluasi pada kueri ini."
                     )}
-                  </div>
+                  </p>
                 </>
               )}
             </div>
