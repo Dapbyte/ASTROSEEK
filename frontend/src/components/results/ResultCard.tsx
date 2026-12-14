@@ -1,8 +1,9 @@
-import { ExternalLink, ImageOff } from "lucide-react";
+import { Check, ExternalLink, ImageOff, X } from "lucide-react";
 import { motion } from "framer-motion";
 import { useState } from "react";
 import { getAssetBaseUrl } from "../../features/search/api";
 import type { SearchResult } from "../../features/search/types";
+import type { RelevanceVote } from "../../lib/liveEvaluation";
 import {
   formatCompactLicense,
   formatScoreLabel,
@@ -19,6 +20,8 @@ interface ResultCardProps {
   comparisonTag?: string | null;
   highlighted?: boolean;
   onHoverId?: (imageId: string | null) => void;
+  relevanceVote?: RelevanceVote | null;
+  onVoteRelevance?: (imageId: string, vote: RelevanceVote) => void;
 }
 
 export function ResultCard({
@@ -29,6 +32,8 @@ export function ResultCard({
   comparisonTag = null,
   highlighted = false,
   onHoverId,
+  relevanceVote = null,
+  onVoteRelevance,
 }: ResultCardProps) {
   const [imgFailed, setImgFailed] = useState(false);
   const assetBaseUrl = getAssetBaseUrl();
@@ -131,6 +136,54 @@ export function ResultCard({
             </a>
           )}
         </div>
+
+        {onVoteRelevance && (
+          <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-[#303540]/60 pt-2">
+            <span className="text-[10px] text-[#737987]">
+              {relevanceVote === 1
+                ? "Ditandai relevan"
+                : relevanceVote === 0
+                ? "Tidak relevan"
+                : "Nilai relevansi"}
+            </span>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onVoteRelevance(item.image_id, 1);
+                }}
+                aria-pressed={relevanceVote === 1}
+                aria-label={`Tandai relevan untuk ${item.title || item.image_id}`}
+                className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-medium transition-colors ${
+                  relevanceVote === 1
+                    ? "border-emerald-500/60 bg-emerald-500/20 text-emerald-200"
+                    : "border-[#303540] bg-[#191B20] text-[#A1A6B3] hover:border-emerald-500/40 hover:text-emerald-300"
+                }`}
+              >
+                <Check className="h-2.5 w-2.5" />
+                <span>Relevan</span>
+              </button>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onVoteRelevance(item.image_id, 0);
+                }}
+                aria-pressed={relevanceVote === 0}
+                aria-label={`Tandai tidak relevan untuk ${item.title || item.image_id}`}
+                className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-medium transition-colors ${
+                  relevanceVote === 0
+                    ? "border-rose-500/60 bg-rose-500/20 text-rose-200"
+                    : "border-[#303540] bg-[#191B20] text-[#A1A6B3] hover:border-rose-500/40 hover:text-rose-300"
+                }`}
+              >
+                <X className="h-2.5 w-2.5" />
+                <span>Tidak</span>
+              </button>
+            </div>
+          </div>
+        )}
       </div>
     </motion.article>
   );
