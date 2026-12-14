@@ -1,5 +1,5 @@
 import type { SearchResult } from "../../features/search/types";
-import type { QueryJudgments, RelevanceVote } from "../../lib/liveEvaluation";
+import type { RelevanceGrade } from "../../lib/liveEvaluation";
 import { ResultCard } from "./ResultCard";
 
 interface ResultGridProps {
@@ -10,8 +10,7 @@ interface ResultGridProps {
   getComparisonTag?: (item: SearchResult) => string | null;
   highlightedId?: string | null;
   onHoverId?: (imageId: string | null) => void;
-  judgments?: QueryJudgments;
-  onVoteRelevance?: (imageId: string, vote: RelevanceVote) => void;
+  qrelsJudgments?: Record<string, RelevanceGrade> | null;
 }
 
 export function ResultGrid({
@@ -22,8 +21,7 @@ export function ResultGrid({
   getComparisonTag,
   highlightedId = null,
   onHoverId,
-  judgments,
-  onVoteRelevance,
+  qrelsJudgments = null,
 }: ResultGridProps) {
   const gridClass =
     columns === 2
@@ -42,8 +40,11 @@ export function ResultGrid({
           comparisonTag={getComparisonTag ? getComparisonTag(item) : null}
           highlighted={highlightedId !== null && highlightedId === item.image_id}
           onHoverId={onHoverId}
-          relevanceVote={judgments ? judgments[item.image_id] ?? null : null}
-          onVoteRelevance={onVoteRelevance}
+          qrelsGrade={
+            qrelsJudgments && item.image_id in qrelsJudgments
+              ? qrelsJudgments[item.image_id]
+              : null
+          }
         />
       ))}
     </div>
