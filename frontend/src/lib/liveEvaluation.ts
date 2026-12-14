@@ -1,8 +1,11 @@
-import { EVALUATION_SUMMARY } from "../data/evaluationSummary";
+import {
+  QRELS_BY_QUERY,
+  type QrelsEntry,
+  type RelevanceGrade,
+} from "../data/qrelsGroundTruth";
 import type { SearchResponse } from "../features/search/types";
 
-export type RelevanceVote = 0 | 1;
-export type QueryJudgments = Record<string, RelevanceVote>;
+export type { RelevanceGrade };
 
 export interface LiveMetrics {
   total: number;
@@ -13,9 +16,10 @@ export interface LiveMetrics {
   topTitle: string | null;
 }
 
-export interface LiveIrMetrics {
+export interface QrelsIrMetrics {
   judgedCount: number;
   relevantCount: number;
+  highlyRelevantCount: number;
   precisionAtK: number | null;
   mrr: number | null;
   ndcgAtK: number | null;
@@ -41,14 +45,23 @@ export function normalizeQueryKey(query: string): string {
   return query.trim().toLowerCase();
 }
 
-export function findBenchmarkForQuery(query: string) {
-  const normalized = normalizeQueryKey(query);
-  if (!normalized) return null;
-  return (
-    EVALUATION_SUMMARY.perQueryNdcg10.find(
-      (entry) => entry.query.trim().toLowerCase() === normalized
-    ) ?? null
-  );
+export function getQrelsForQuery(query: string): QrelsEntry | null {
+  const key = normalizeQueryKey(query);
+  if (!key) return null;
+  return QRELS_BY_QUERY[key] ?? null;
+}
+
+function dcgAtK(relevances: number[], k: number): number {
+  if (k <= 0) return 0;
+  let total = 0;
+  const limit = Math.min(k, relevances.length);
+  for (let i = 0; i < limit; i += 1) {
+    const rel = relevances[i];
+    if (rel > 0) {
+      total += (Math.pow(2, rel) - 1) / Math.log2(i + 2);
+    }
+  }
+  return total;
 }
 
 export function computeLiveMetrics(response: SearchResponse | null): LiveMetrics {
@@ -82,67 +95,62 @@ export function computeLiveMetrics(response: SearchResponse | null): LiveMetrics
   };
 }
 
-export function computeLiveIrMetrics(
+/**
+ * Compute graded nDCG@K, MRR, and Precision@K using the exact same formula as
+ * `app/evaluation/metrics.py` against `evaluation/qrels.csv`.
+ */
+export function computeQrelsIrMetrics(
   response: SearchResponse | null,
-  judgments: QueryJudgments
-): LiveIrMetrics {
-  if (!response || response.results.length === 0) {
+  qrelsEntry: QrelsEntry | null
+): QrelsIrMetrics {
+  if (!response || !qrelsEntry || response.results.length === 0) {
     return {
       judgedCount: 0,
       relevantCount: 0,
+      highlyRelevantCount: 0,
       precisionAtK: null,
       mrr: null,
       ndcgAtK: null,
     };
   }
 
-  const totalJudgmentsForQuery = Object.keys(judgments).length;
-  if (totalJudgmentsForQuery === 0) {
-    return {
-      judgedCount: 0,
-      relevantCount: 0,
-      precisionAtK: null,
-      mrr: null,
-      ndcgAtK: null,
-    };
-  }
-
+  const judgments = qrelsEntry.judgments;
   const k = response.results.length;
+  const gains: number[] = [];
   let judgedCount = 0;
   let relevantCount = 0;
+  let highlyRelevantCount = 0;
   let firstRelRank: number | null = null;
-  let dcg = 0;
 
   response.results.forEach((item, idx) => {
-    const vote = judgments[item.image_id];
-    if (vote !== undefined) {
+    const grade = judgments[item.image_id];
+    if (grade !== undefined) {
       judgedCount += 1;
-      if (vote === 1) {
-        relevantCount += 1;
-        if (firstRelRank === null) {
-          firstRelRank = idx + 1;
-        }
-        dcg += 1 / Math.log2(idx + 2);
+    }
+    const rel = grade ?? 0;
+    gains.push(rel);
+    if (rel >= 1) {
+      relevantCount += 1;
+      if (firstRelRank === null) {
+        firstRelRank = idx + 1;
       }
+    }
+    if (rel >= 2) {
+      highlyRelevantCount += 1;
     }
   });
 
-  // Total relevant items in the pooled judgments for this query
-  const pooledRelevantTotal = Object.values(judgments).filter(
-    (v) => v === 1
-  ).length;
-  const idealRelCount = Math.min(k, pooledRelevantTotal);
-  let idcg = 0;
-  for (let i = 0; i < idealRelCount; i += 1) {
-    idcg += 1 / Math.log2(i + 2);
-  }
+  const actualDcg = dcgAtK(gains, k);
+  const idealGains = Object.values(judgments).sort((a, b) => b - a);
+  const idealDcg = dcgAtK(idealGains, k);
 
   return {
     judgedCount,
     relevantCount,
+    highlyRelevantCount,
     precisionAtK: relevantCount / k,
     mrr: firstRelRank !== null ? 1 / firstRelRank : 0,
-    ndcgAtK: idcg > 0 ? dcg / idcg : 0,
+    ndcgAtK: idealDcg > 0 ? actualDcg / idealDcg : 0,
   };
 }
 
@@ -193,37 +201,41 @@ export function buildComparisonRows(
   bm25Response: SearchResponse | null,
   clipResponse: SearchResponse | null,
   bm25Metrics: LiveMetrics,
-  clipMetrics: LiveMetrics,
-  judgments: QueryJudgments = {}
+  clipMetrics: LiveMetrics
 ): ComparisonRow[] {
   const rows: ComparisonRow[] = [];
-  const hasLiveJudgments = Object.keys(judgments).length > 0;
-  const bm25Ir = computeLiveIrMetrics(bm25Response, judgments);
-  const clipIr = computeLiveIrMetrics(clipResponse, judgments);
-  const benchmarkMatch = findBenchmarkForQuery(query);
+  const qrelsEntry = getQrelsForQuery(query);
 
-  if (hasLiveJudgments) {
+  if (qrelsEntry) {
+    const bm25Ir = computeQrelsIrMetrics(bm25Response, qrelsEntry);
+    const clipIr = computeQrelsIrMetrics(clipResponse, qrelsEntry);
+    const kLabel = Math.max(
+      bm25Response?.results.length ?? 0,
+      clipResponse?.results.length ?? 0
+    );
+    const kSuffix = kLabel > 0 ? `@${kLabel}` : "@K";
+
     rows.push(
       {
-        label: "nDCG@K (Live)",
+        label: `nDCG${kSuffix} (qrels)`,
         bm25Text: formatScore(bm25Ir.ndcgAtK),
         clipText: formatScore(clipIr.ndcgAtK),
         winner: compareMetric(bm25Ir.ndcgAtK, clipIr.ndcgAtK, true),
       },
       {
-        label: "MRR (Live)",
+        label: "MRR (qrels)",
         bm25Text: formatScore(bm25Ir.mrr),
         clipText: formatScore(clipIr.mrr),
         winner: compareMetric(bm25Ir.mrr, clipIr.mrr, true),
       },
       {
-        label: "Precision@K (Live)",
+        label: `Precision${kSuffix} (qrels)`,
         bm25Text: formatScore(bm25Ir.precisionAtK),
         clipText: formatScore(clipIr.precisionAtK),
         winner: compareMetric(bm25Ir.precisionAtK, clipIr.precisionAtK, true),
       },
       {
-        label: "Hasil Relevan",
+        label: "Hasil Relevan (grade ≥ 1)",
         bm25Text: bm25Response
           ? `${bm25Ir.relevantCount}/${bm25Metrics.total}`
           : "—",
@@ -237,13 +249,6 @@ export function buildComparisonRows(
         ),
       }
     );
-  } else if (benchmarkMatch) {
-    rows.push({
-      label: `nDCG@10 (qrels ${benchmarkMatch.queryId})`,
-      bm25Text: benchmarkMatch.bm25.toFixed(4),
-      clipText: benchmarkMatch.clip.toFixed(4),
-      winner: compareMetric(benchmarkMatch.bm25, benchmarkMatch.clip, true),
-    });
   }
 
   rows.push(
