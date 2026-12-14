@@ -305,6 +305,25 @@ export function EvaluationPage({
           Benchmark di atas memakai himpunan qrels pooling yang sama; untuk perbandingan skor mentah BM25 dan CLIP secara langsung, gunakan panel dinamis di atas.
         </p>
       </section>
+
+      <section className="rounded-2xl border border-[#303540] bg-[#14171F] p-5 space-y-3">
+        <div>
+          <h2 className="text-sm font-semibold text-[#E8EAF0]">
+            Grafik Perbandingan BM25 vs CLIP + FAISS
+          </h2>
+          <p className="mt-0.5 text-xs text-[#737987]">
+            Visualisasi efektivitas (nDCG@5, nDCG@10, MRR, MAP, P@10), latensi, dan perbandingan nDCG@10 pada 25 kueri uji.
+          </p>
+        </div>
+        <div className="overflow-hidden rounded-xl border border-[#303540] bg-[#0F1219]">
+          <img
+            src="/bm25_vs_clip_comparison.png"
+            alt="Grafik perbandingan efektivitas, latensi, dan nDCG@10 per kueri antara BM25 dan CLIP + FAISS"
+            className="h-auto w-full object-contain"
+            loading="lazy"
+          />
+        </div>
+      </section>
     </motion.div>
   );
 }
