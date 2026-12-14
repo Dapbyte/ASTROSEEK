@@ -1,16 +1,16 @@
-import { Loader2, RotateCcw, Search } from "lucide-react";
+import { Loader2, Search } from "lucide-react";
 import { motion } from "framer-motion";
 import { useEffect, useMemo, useState } from "react";
 import { EvaluationCharts } from "../components/results/EvaluationCharts";
 import { EVALUATION_SUMMARY } from "../data/evaluationSummary";
-import { RECORDED_DEMO_QUERIES } from "../data/recordedDemo";
+import { BENCHMARK_QUERIES } from "../data/qrelsGroundTruth";
 import type { SearchResponse } from "../features/search/types";
 import {
   buildComparisonRows,
   computeLiveMetrics,
   computeOverlapStats,
+  getQrelsForQuery,
   type ComparisonWinner,
-  type QueryJudgments,
 } from "../lib/liveEvaluation";
 
 interface EvaluationPageProps {
@@ -19,8 +19,6 @@ interface EvaluationPageProps {
   clipResponse?: SearchResponse | null;
   isLoading?: boolean;
   onRunComparison?: (query: string) => void;
-  judgments?: QueryJudgments;
-  onClearJudgments?: () => void;
 }
 
 function WinnerBadge({ winner }: { winner: ComparisonWinner }) {
@@ -57,8 +55,6 @@ export function EvaluationPage({
   clipResponse = null,
   isLoading = false,
   onRunComparison,
-  judgments = {},
-  onClearJudgments,
 }: EvaluationPageProps) {
   const [inputQuery, setInputQuery] = useState(activeQuery);
 
@@ -67,6 +63,8 @@ export function EvaluationPage({
       setInputQuery(activeQuery);
     }
   }, [activeQuery]);
+
+  const qrelsEntry = useMemo(() => getQrelsForQuery(activeQuery), [activeQuery]);
 
   const bm25Metrics = useMemo(
     () => computeLiveMetrics(bm25Response),
@@ -87,12 +85,10 @@ export function EvaluationPage({
         bm25Response,
         clipResponse,
         bm25Metrics,
-        clipMetrics,
-        judgments
+        clipMetrics
       ),
-    [activeQuery, bm25Metrics, clipMetrics, bm25Response, clipResponse, judgments]
+    [activeQuery, bm25Metrics, clipMetrics, bm25Response, clipResponse]
   );
-  const judgedTotal = Object.keys(judgments).length;
 
   const hasLiveResults = Boolean(bm25Response || clipResponse);
   const needsBothRun = Boolean(
@@ -116,13 +112,14 @@ export function EvaluationPage({
       <div>
         <h1 className="text-2xl font-semibold text-[#E8EAF0]">Evaluasi Metode</h1>
         <p className="mt-1 text-sm text-[#A1A6B3]">
-          Perbandingan langsung hasil kueri aktif serta ringkasan uji{" "}
+          Evaluasi otomatis berbasis ground truth{" "}
+          <code className="text-[#C7D5FE]">qrels.csv</code> serta ringkasan uji{" "}
           {EVALUATION_SUMMARY.corpus.queriesCount} kueri pada{" "}
           {EVALUATION_SUMMARY.corpus.documents.toLocaleString("id-ID")} citra arsip ESO.
         </p>
       </div>
 
-      {/* Bagian Dinamis: Perbandingan Langsung Kueri Aktif */}
+      {/* Bagian Dinamis: Perbandingan Langsung Kueri Aktif (Otomatis dari qrels.csv) */}
       <section className="rounded-2xl border border-[#303540] bg-[#14171F] p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -130,7 +127,8 @@ export function EvaluationPage({
               Perbandingan Langsung Kueri Aktif
             </h2>
             <p className="mt-0.5 text-xs text-[#737987]">
-              Skor mentah dan latensi BM25 vs CLIP dihitung dinamis dari pencarian yang sedang berjalan.
+              Pilih salah satu dari 25 kueri uji untuk menghitung nDCG@K, MRR, dan Precision@K otomatis dari{" "}
+              <code>evaluation/qrels.csv</code>, atau ketik kueri bebas.
             </p>
           </div>
           {needsBothRun && onRunComparison && (
@@ -146,30 +144,58 @@ export function EvaluationPage({
 
         {onRunComparison && (
           <div className="space-y-2.5">
-            <form onSubmit={handleSubmit} className="flex gap-2">
-              <div className="relative flex-1">
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#737987]" />
-                <input
-                  type="text"
-                  value={inputQuery}
-                  onChange={(e) => setInputQuery(e.target.value)}
-                  placeholder="Uji perbandingan kueri langsung (misal: spiral galaxy, dark nebula)..."
-                  aria-label="Kueri perbandingan langsung"
-                  className="w-full rounded-xl border border-[#303540] bg-[#0B0D12] py-2 pl-9 pr-3 text-xs text-[#E8EAF0] placeholder-[#737987] focus:border-[#8B9CFF] focus:outline-none"
-                />
-              </div>
-              <button
-                type="submit"
-                disabled={isLoading || !inputQuery.trim()}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#8B9CFF] px-4 py-2 text-xs font-semibold text-[#0B0D12] transition-opacity hover:opacity-90 disabled:opacity-50"
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <form onSubmit={handleSubmit} className="flex flex-1 gap-2">
+                <div className="relative flex-1">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#737987]" />
+                  <input
+                    type="text"
+                    value={inputQuery}
+                    onChange={(e) => setInputQuery(e.target.value)}
+                    placeholder="Ketik kueri atau pilih dari 25 kueri uji qrels..."
+                    aria-label="Kueri perbandingan langsung"
+                    className="w-full rounded-xl border border-[#303540] bg-[#0B0D12] py-2 pl-9 pr-3 text-xs text-[#E8EAF0] placeholder-[#737987] focus:border-[#8B9CFF] focus:outline-none"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={isLoading || !inputQuery.trim()}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#8B9CFF] px-4 py-2 text-xs font-semibold text-[#0B0D12] transition-opacity hover:opacity-90 disabled:opacity-50"
+                >
+                  {isLoading && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                  <span>Bandingkan</span>
+                </button>
+              </form>
+
+              <select
+                aria-label="Pilih dari 25 kueri uji qrels"
+                value={qrelsEntry?.query ?? ""}
+                onChange={(e) => {
+                  const chosen = e.target.value;
+                  if (!chosen) return;
+                  setInputQuery(chosen);
+                  onRunComparison(chosen);
+                }}
+                className="rounded-xl border border-[#303540] bg-[#0B0D12] px-3 py-2 text-xs text-[#E8EAF0] focus:border-[#8B9CFF] focus:outline-none sm:w-64"
               >
-                {isLoading && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                <span>Bandingkan</span>
-              </button>
-            </form>
+                <option value="">Pilih 25 kueri uji (qrels.csv)...</option>
+                {BENCHMARK_QUERIES.map((item) => (
+                  <option key={item.queryId} value={item.query}>
+                    {item.queryId} — {item.query}
+                  </option>
+                ))}
+              </select>
+            </div>
 
             <div className="flex flex-wrap gap-1.5">
-              {RECORDED_DEMO_QUERIES.slice(0, 5).map((chip) => (
+              {[
+                "dark nebula dust clouds",
+                "emission nebula",
+                "spiral galaxy",
+                "Messier 87 black hole",
+                "Orion Nebula",
+                "La Silla Observatory night sky",
+              ].map((chip) => (
                 <button
                   key={chip}
                   type="button"
@@ -198,36 +224,24 @@ export function EvaluationPage({
                   Kueri aktif:{" "}
                   <strong className="text-[#E8EAF0]">"{activeQuery}"</strong>
                 </span>
-                {judgedTotal > 0 && (
+                {qrelsEntry && (
                   <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-medium text-emerald-300">
-                    {judgedTotal} dinilai live
+                    Ground truth qrels.csv · {qrelsEntry.queryId}
                   </span>
                 )}
               </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <span>
-                  Sama:{" "}
-                  <strong className="text-[#C7D5FE]">
-                    {overlapStats.overlap} ({overlapStats.overlapPct}%)
-                  </strong>{" "}
-                  · Unik BM25:{" "}
-                  <strong className="text-[#E8EAF0]">{overlapStats.uniqueBm25}</strong>{" "}
-                  · Unik CLIP:{" "}
-                  <strong className="text-emerald-300">
-                    {overlapStats.uniqueClip}
-                  </strong>
-                </span>
-                {judgedTotal > 0 && onClearJudgments && (
-                  <button
-                    type="button"
-                    onClick={onClearJudgments}
-                    className="inline-flex items-center gap-1 rounded-md border border-[#303540] px-2 py-0.5 text-[11px] text-[#A1A6B3] transition-colors hover:border-rose-500/50 hover:text-rose-300"
-                  >
-                    <RotateCcw className="h-3 w-3" />
-                    <span>Reset penilaian</span>
-                  </button>
-                )}
-              </div>
+              <span>
+                Sama:{" "}
+                <strong className="text-[#C7D5FE]">
+                  {overlapStats.overlap} ({overlapStats.overlapPct}%)
+                </strong>{" "}
+                · Unik BM25:{" "}
+                <strong className="text-[#E8EAF0]">{overlapStats.uniqueBm25}</strong>{" "}
+                · Unik CLIP:{" "}
+                <strong className="text-emerald-300">
+                  {overlapStats.uniqueClip}
+                </strong>
+              </span>
             </div>
 
             <div className="overflow-x-auto">
@@ -273,7 +287,8 @@ export function EvaluationPage({
           </div>
         ) : (
           <p className="rounded-xl border border-dashed border-[#303540] bg-[#0B0D12]/40 px-4 py-3 text-xs text-[#737987]">
-            Belum ada pencarian aktif. Pilih salah satu contoh kueri di atas atau ketik kueri untuk membandingkan skor mentah BM25 dan CLIP secara langsung.
+            Belum ada pencarian aktif. Pilih salah satu dari 25 kueri uji di atas untuk melihat perbandingan nDCG@K, MRR, Precision@K, dan latensi BM25 vs CLIP secara otomatis dari{" "}
+            <code>evaluation/qrels.csv</code>.
           </p>
         )}
       </section>
@@ -338,7 +353,7 @@ export function EvaluationPage({
           ))}
         </ul>
         <p className="mt-3 text-[11px] text-[#737987]">
-          Benchmark di atas memakai himpunan qrels pooling yang sama; untuk perbandingan skor mentah BM25 dan CLIP secara langsung, gunakan panel dinamis di atas.
+          Skor mentah BM25 dan CLIP berada pada skala berbeda sehingga efektivitas dinilai menggunakan metrik ranking (nDCG@K, MRR, P@K) pada himpunan qrels pooling yang sama.
         </p>
       </section>
 
