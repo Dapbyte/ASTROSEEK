@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import random
 import statistics
 import time
 from datetime import datetime, timezone
@@ -22,6 +23,24 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_QUERIES_PATH = REPO_ROOT / "evaluation" / "queries.csv"
 DEFAULT_QRELS_PATH = REPO_ROOT / "evaluation" / "qrels.csv"
 DEFAULT_RESULTS_DIR = REPO_ROOT / "evaluation" / "results"
+DEFAULT_SEED = 67
+
+
+def set_global_seed(seed: int) -> None:
+    """Fix random seeds for reproducible sampling and evaluation runs."""
+    random.seed(seed)
+    try:
+        import numpy as np
+
+        np.random.seed(seed)
+    except ImportError:
+        pass
+    try:
+        import torch
+
+        torch.manual_seed(seed)
+    except ImportError:
+        pass
 
 
 def load_queries(queries_path: Path) -> List[Dict[str, str]]:
@@ -141,8 +160,10 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument("--k-values", nargs="+", type=int, default=[5, 10])
     parser.add_argument("--pool-out", type=Path, default=None, help="Write pooling CSV for qrels annotation.")
     parser.add_argument("--out", type=Path, default=DEFAULT_RESULTS_DIR / "evaluation_summary.json")
+    parser.add_argument("--seed", type=int, default=DEFAULT_SEED, help="Random seed for reproducible runs.")
     args = parser.parse_args(argv)
 
+    set_global_seed(args.seed)
     queries = load_queries(args.queries)
     searchers = _resolve_searchers(args.methods)
 
@@ -167,6 +188,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     max_k = max(args.top_k, max(args.k_values))
     results: Dict[str, object] = {
         "generated_at_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "seed": args.seed,
         "queries_count": len(queries),
         "methods": {},
     }
