@@ -467,7 +467,7 @@ describe("Alur UI AstroSeek berbahasa Indonesia", () => {
     expect(window.sessionStorage.getItem("astroseek_search_session_v1")).toBeNull();
   });
 
-  it("menghitung nDCG/MRR/P@K secara live dari penilaian relevansi dan memisahkan penilaian per kueri", async () => {
+  it("menghitung nDCG/MRR/P@K secara otomatis dari ground truth qrels.csv untuk kueri benchmark", async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       if (url.endsWith("/health")) {
@@ -495,19 +495,19 @@ describe("Alur UI AstroSeek berbahasa Indonesia", () => {
             results: [
               {
                 rank: 1,
-                image_id: method === "bm25" ? "eso_shared" : "eso_clip_only",
+                image_id: method === "bm25" ? "eso0128d" : "eso0914b",
                 score: method === "bm25" ? 12.5 : 0.33,
                 method,
                 title: method === "bm25" ? "Objek BM25" : "Objek CLIP",
                 description: null,
                 object_name: null,
-                category: "Nebulae",
+                category: "Galaxies",
                 distance: null,
                 release_date: null,
                 image_key: null,
                 local_image_url: null,
                 source_image_url: null,
-                source_url: "https://www.eso.org/public/images/eso_shared/",
+                source_url: "https://www.eso.org/public/images/eso0128d/",
                 image_credit: "ESO",
                 license_information: "CC BY 4.0",
                 license_url: "https://www.eso.org/public/copyright/",
@@ -525,7 +525,7 @@ describe("Alur UI AstroSeek berbahasa Indonesia", () => {
     renderApp();
     fireEvent.click(screen.getByRole("button", { name: "Keduanya" }));
     fireEvent.change(screen.getByPlaceholderText(/Cari galaksi, nebula/i), {
-      target: { value: "kueri satu" },
+      target: { value: "spiral galaxy" },
     });
     fireEvent.click(screen.getByRole("button", { name: /Kirim pencarian/i }));
 
@@ -534,31 +534,29 @@ describe("Alur UI AstroSeek berbahasa Indonesia", () => {
       expect(screen.getByText("Objek CLIP")).toBeInTheDocument();
     });
 
-    // Tandai hasil BM25 Tidak Relevan dan hasil CLIP Relevan
-    fireEvent.click(screen.getByRole("button", { name: "Tandai tidak relevan untuk Objek BM25" }));
-    fireEvent.click(screen.getByRole("button", { name: "Tandai relevan untuk Objek CLIP" }));
+    // Badge qrels otomatis muncul dari evaluation/qrels.csv (Q001: eso0128d=1, eso0914b=2)
+    expect(screen.getByText("qrels: 1 · Parsial")).toBeInTheDocument();
+    expect(screen.getByText("qrels: 2 · Sangat relevan")).toBeInTheDocument();
 
-    // Buka modal evaluasi: CLIP harus unggul di nDCG@K (Live) dengan 1.0000 vs 0.0000
+    // Buka modal evaluasi: metrik graded nDCG/MRR/Precision otomatis dihitung dari qrels.csv
     fireEvent.click(screen.getByRole("button", { name: "Evaluasi BM25 & CLIP" }));
     const modal = screen.getByRole("dialog");
-    expect(modal).toHaveTextContent("nDCG@K (Live)");
-    expect(modal).toHaveTextContent("1.0000");
-    expect(modal).toHaveTextContent("0.0000");
+    expect(modal).toHaveTextContent("qrels.csv");
+    expect(modal).toHaveTextContent("Q001");
+    expect(modal).toHaveTextContent("nDCG@1 (qrels)");
+    expect(modal).toHaveTextContent("MRR (qrels)");
+    expect(modal).toHaveTextContent("Precision@1 (qrels)");
     expect(modal).toHaveTextContent("Skala beda");
     fireEvent.click(within(modal).getByRole("button", { name: "Tutup" }));
 
-    // Pindah ke kueri kedua yang memunculkan image_id sama -> status penilaian harus kembali netral
+    // Kueri ad-hoc di luar 25 kueri benchmark: badge qrels tidak muncul
     const headerInput = screen.getByPlaceholderText(/Cari galaksi, nebula/i);
-    fireEvent.change(headerInput, { target: { value: "kueri dua" } });
+    fireEvent.change(headerInput, { target: { value: "kueri adhoc baru" } });
     fireEvent.click(screen.getByRole("button", { name: /Kirim pencarian/i }));
 
     await waitFor(() => {
-      expect(
-        screen.getByRole("button", { name: "Tandai tidak relevan untuk Objek BM25" })
-      ).toHaveAttribute("aria-pressed", "false");
-      expect(
-        screen.getByRole("button", { name: "Tandai relevan untuk Objek CLIP" })
-      ).toHaveAttribute("aria-pressed", "false");
+      expect(screen.queryByText("qrels: 1 · Parsial")).not.toBeInTheDocument();
+      expect(screen.queryByText("qrels: 2 · Sangat relevan")).not.toBeInTheDocument();
     });
   });
 });
