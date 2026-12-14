@@ -70,6 +70,23 @@ Wajib diukur dan dicatat bersama spesifikasi perangkat keras laptop & versi pust
 - **Efisiensi (`psutil`) & ukuran indeks:** RSS proses gabungan (BM25 + CLIP + FAISS + `metadata_store` dalam 1 worker) = **680,6 MB**; cold load model CLIP lokal (`HF_HUB_OFFLINE=1`) = **11,9 s**; parameter CLIP = `151.277.313` total (`63.165.952` text model); disk = `bm25_index.json` **4,39 MB**, `faiss.index` **15,92 MB**, `embeddings_cache.npz` **17,47 MB**; payload 20 sampel thumbnail 320px `15,4 KB` vs full `290,9 KB` (**18,8× lebih hemat**).
 - **Pengukuran Quick Tunnel (`trycloudflare.com`) & drill offline:** CORS valid untuk origin Vercel (`https://*.vercel.app`) dan localhost; latensi pencarian CLIP hangat lewat tunnel tercatat `165,9 ms` (`53,64 ms` server-reported pada browser E2E); transfer 10 hasil `emission nebula` mencatat **185,2 KB** (`5,06 s`) untuk thumbnail vs **4,75 MB** (`7,25 s`) untuk gambar penuh pada uplink nyata **5,5 Mbps**. Drill pemutusan backend di belakang Quick Tunnel memicu banner offline dalam **2,74 s** (`≤ 5 s`), menjalankan mode demo terekam (`BM25` & `CLIP` 12 kueri), dan pulih otomatis tanpa reload saat backend menyala kembali.
 
+### 1.8 Grafik Komparatif & Analisis Pola Kegagalan (Error Analysis)
+
+Grafik perbandingan efektivitas (`nDCG@5`, `nDCG@10`, `MRR`, `MAP`, `P@10`), latensi (`mean`, `median`, `p95`), dan `nDCG@10` per kueri (`Q001–Q025`) tersimpan di [`evaluation/results/bm25_vs_clip_comparison.png`](../../evaluation/results/bm25_vs_clip_comparison.png) dan dapat diregenerasi kapan saja melalui:
+
+```powershell
+python -m app.evaluation.plot_results
+```
+
+**Pola kegagalan utama per metode:**
+1. **Pola kegagalan BM25 (Leksikal):**
+   - *Vocabulary mismatch pada konsep visual:* kueri deskriptif seperti `dark nebula dust clouds` (`nDCG@10 = 0.7600` vs CLIP `1.0000`) dan `emission nebula` (`0.6744` vs `0.9306`) sering melewatkan citra yang sangat relevan secara visual tetapi memakai istilah lain di deskripsi (mis. *molecular cloud*, *H II region*, atau nama katalog saja).
+   - *Noise dari metadata panjang & rilis kembar:* 396 dokumen berbagi pasangan judul+deskripsi identik dari rilis pers ESO yang sama; kecocokan kata umum (*star*, *galaxy*, *telescope*) pada deskripsi panjang kadang menaikkan peringkat gambar pendukung/ilustrasi di atas foto utama.
+2. **Pola kegagalan CLIP + FAISS (Semantik):**
+   - *Buta entitas bernama & nomor katalog:* CLIP zero-shot (`ViT-B/32`) mencocokkan piksel citra terhadap embedding teks tanpa membaca metadata, sehingga gagal pada kueri spesifik seperti `Messier 87 black hole` (`0.0000` vs BM25 `0.8263`), `Orion Nebula` (`0.1883` vs `0.9539`), dan `La Silla Observatory night sky` (`0.4151` vs `0.9432`) — hasil yang kembali mirip secara visual (nebula/teleskop umum), bukan objek/lokasi spesifik yang diminta.
+   - *Konsep astrofisika halus/abstrak:* fenomena seperti `gravitational lensing arc` (`0.0875` vs `0.9477`) sering tertukar dengan galaksi biasa atau jejak bintang melingkar (*star trails*) yang secara visual menyerupai lengkungan cahaya.
+3. **Implikasi sistem:** kedua metode saling melengkapi—BM25 optimal untuk pencarian berbasis nama katalog, objek spesifik, dan observatorium, sedangkan CLIP unggul untuk eksplorasi visual berbasis bentuk dan warna nebula/galaksi.
+
 ---
 
 ## 2. Non-Functional Requirements & Security
